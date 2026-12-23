@@ -1,6 +1,7 @@
 import express from "express";
 import { sendSuccess } from "../utils/api-response.util.js";
 import authRoutes from "../modules/auth/auth.route.js";
+import userRoutes from "../modules/user/user.route.js";
 const router = express.Router();
 
 router.get("/health", (req, res) => {
@@ -13,4 +14,6 @@ router.get("/health", (req, res) => {
 });
 // Authentication Routes
 router.use("/auth", authRoutes);
+// Quản lý tài khoản
+router.use("/users", userRoutes);
 export default router;

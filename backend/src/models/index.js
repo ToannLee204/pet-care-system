@@ -12,6 +12,10 @@ import ServiceCategory from "./service-category.model.js";
 import Service from "./service.model.js";
 import ServicePrice from "./service-price.model.js";
 import ComboService from "./combo-service.model.js";
+
+import Shift from "./shift.model.js";
+import EmployeeSchedule from "./employee-schedule.model.js";
+
 // ==========================================
 // USER - CUSTOMER
 // ==========================================
@@ -189,6 +193,42 @@ Service.belongsToMany(Service, {
 });
 
 // ==========================================
+// EMPLOYEE - EMPLOYEE SCHEDULE
+// ==========================================
+
+Employee.hasMany(EmployeeSchedule, {
+  foreignKey: "employeeId",
+  as: "schedules",
+  onUpdate: "CASCADE",
+  onDelete: "RESTRICT",
+});
+
+EmployeeSchedule.belongsTo(Employee, {
+  foreignKey: "employeeId",
+  as: "employee",
+  onUpdate: "CASCADE",
+  onDelete: "RESTRICT",
+});
+
+// ==========================================
+// SHIFT - EMPLOYEE SCHEDULE
+// ==========================================
+
+Shift.hasMany(EmployeeSchedule, {
+  foreignKey: "shiftId",
+  as: "schedules",
+  onUpdate: "CASCADE",
+  onDelete: "RESTRICT",
+});
+
+EmployeeSchedule.belongsTo(Shift, {
+  foreignKey: "shiftId",
+  as: "shift",
+  onUpdate: "CASCADE",
+  onDelete: "RESTRICT",
+});
+
+// ==========================================
 // EXPORT MODELS
 // ==========================================
 
@@ -204,4 +244,6 @@ export {
   Service,
   ServicePrice,
   ComboService,
+  Shift,
+  EmployeeSchedule,
 };

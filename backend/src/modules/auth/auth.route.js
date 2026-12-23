@@ -42,4 +42,11 @@ router.patch(
     authController.changePassword
 );
 
+// Đăng xuất
+router.post(
+    "/logout",
+    authenticate,
+    authController.logout
+);
+
 export default router;

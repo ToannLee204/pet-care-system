@@ -66,3 +66,13 @@ export async function changePassword(req, res) {
         message: "Đổi mật khẩu thành công",
     });
 }
+
+// Đăng xuất
+export function logout(req, res) {
+    res.set("Cache-Control", "no-store");
+
+    return sendSuccess(res, {
+        statusCode: HTTP_STATUS.OK,
+        message: "Đăng xuất thành công",
+    });
+}

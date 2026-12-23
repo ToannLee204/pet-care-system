@@ -1,13 +1,15 @@
 import express from "express";
+import { sendSuccess } from "../utils/api-response.util.js";
 
 const router = express.Router();
 
 router.get("/health", (req, res) => {
-    res.status(200).json({
-        success: true,
-        message: "Pet Care API is running",
-        timestamp: new Date().toISOString(),
-    });
+  return sendSuccess(res, {
+    message: "Pet Care API đang hoạt động",
+    data: {
+      status: "OK",
+    },
+  });
 });
 
 export default router;

@@ -4,7 +4,10 @@ import { sequelize } from "../../models/index.js";
 
 import * as authRepository from "./auth.repository.js";
 
-import { hashPassword } from "../../utils/password.util.js";
+import {
+    hashPassword,
+    verifyPassword,
+} from "../../utils/password.util.js";
 
 import { AppError } from "../../errors/app.error.js";
 
@@ -15,6 +18,9 @@ import {
     USER_STATUSES,
 } from "../../constants/user.constant.js";
 
+import { generateAccessToken } from "../../utils/jwt.util.js";
+
+import authConfig from "../../config/auth.js";
 /**
  * Đăng ký tài khoản khách hàng
  */
@@ -72,4 +78,47 @@ export async function register({
 
         throw error;
     }
+}
+
+/**
+ * Đăng nhập tài khoản
+ */
+export async function login({ email, password }) {
+    // Tìm tài khoản
+    const user = await authRepository.findUserByEmail(email);
+
+    let isValid = false;
+
+    // Xác minh mật khẩu
+    if (user) {
+        isValid = await verifyPassword(
+            password,
+            user.passwordHash
+        );
+    } else {
+        // Hạn chế chênh lệch thời gian phản hồi
+        await hashPassword(password);
+    }
+
+    // Kiểm tra thông tin đăng nhập và trạng thái tài khoản
+    if (!user || !isValid || user.status !== USER_STATUSES.ACTIVE) {
+        throw new AppError(
+            "Không thể đăng nhập. Vui lòng kiểm tra email và mật khẩu.",
+            HTTP_STATUS.UNAUTHORIZED
+        );
+    }
+
+    // Tạo Access Token và trả về thông tin tài khoản
+    return {
+        accessToken: generateAccessToken(user.id),
+        tokenType: "Bearer",
+        expiresIn: authConfig.accessTokenExpiresIn,
+
+        user: {
+            id: user.id,
+            email: user.email,
+            displayName: user.displayName,
+            role: user.role,
+        },
+    };
 }

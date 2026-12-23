@@ -22,3 +22,20 @@ export function createCustomer(data, transaction) {
         logging: false,
     });
 }
+
+/**
+ * Tìm tài khoản theo email để đăng nhập
+ */
+export function findUserByEmail(email) {
+    return User.scope("withPassword").findOne({
+        where: { email },
+        attributes: [
+            "id",
+            "email",
+            "passwordHash",
+            "displayName",
+            "role",
+            "status",
+        ],
+    });
+}

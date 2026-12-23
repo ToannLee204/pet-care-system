@@ -39,3 +39,24 @@ export const registerSchema = z.object({
             .max(128, "Mật khẩu tối đa 128 ký tự"),
     }),
 });
+
+/**
+ * Validation đăng nhập
+ */
+export const loginSchema = z.object({
+    body: z.strictObject({
+        email: z.string({
+            error: "Email không hợp lệ",
+        })
+            .trim()
+            .toLowerCase()
+            .email("Email không đúng định dạng")
+            .max(255, "Email tối đa 255 ký tự"),
+
+        password: z.string({
+            error: "Mật khẩu không hợp lệ",
+        })
+            .min(1, "Mật khẩu không được để trống")
+            .max(128, "Mật khẩu tối đa 128 ký tự"),
+    }),
+});

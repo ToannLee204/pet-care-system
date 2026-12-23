@@ -24,6 +24,10 @@ import AppointmentHistory from "./appointment-history.model.js";
 import CareRecord from "./care-record.model.js";
 import CareImage from "./care-image.model.js";
 
+import Invoice from "./invoice.model.js";
+import Payment from "./payment.model.js";
+import Review from "./review.model.js";
+
 // ==========================================
 // USER - CUSTOMER
 // ==========================================
@@ -519,27 +523,172 @@ CareImage.belongsTo(CareRecord, {
 });
 
 // ==========================================
+// APPOINTMENT - INVOICE
+// ==========================================
+
+Appointment.hasOne(Invoice, {
+  foreignKey: "appointmentId",
+  as: "invoice",
+  onUpdate: "CASCADE",
+  onDelete: "RESTRICT",
+});
+
+Invoice.belongsTo(Appointment, {
+  foreignKey: "appointmentId",
+  as: "appointment",
+  onUpdate: "CASCADE",
+  onDelete: "RESTRICT",
+});
+
+// ==========================================
+// USER - INVOICE
+// ==========================================
+
+User.hasMany(Invoice, {
+  foreignKey: "createdBy",
+  as: "createdInvoices",
+  onUpdate: "CASCADE",
+  onDelete: "RESTRICT",
+});
+
+Invoice.belongsTo(User, {
+  foreignKey: "createdBy",
+  as: "creator",
+  onUpdate: "CASCADE",
+  onDelete: "RESTRICT",
+});
+
+// ==========================================
+// INVOICE - PAYMENT
+// ==========================================
+
+Invoice.hasOne(Payment, {
+  foreignKey: "invoiceId",
+  as: "payment",
+  onUpdate: "CASCADE",
+  onDelete: "RESTRICT",
+});
+
+Payment.belongsTo(Invoice, {
+  foreignKey: "invoiceId",
+  as: "invoice",
+  onUpdate: "CASCADE",
+  onDelete: "RESTRICT",
+});
+
+// ==========================================
+// USER - PAYMENT
+// ==========================================
+
+User.hasMany(Payment, {
+  foreignKey: "confirmedBy",
+  as: "confirmedPayments",
+  onUpdate: "CASCADE",
+  onDelete: "RESTRICT",
+});
+
+Payment.belongsTo(User, {
+  foreignKey: "confirmedBy",
+  as: "confirmedByUser",
+  onUpdate: "CASCADE",
+  onDelete: "RESTRICT",
+});
+
+// ==========================================
+// APPOINTMENT - REVIEW
+// ==========================================
+
+Appointment.hasOne(Review, {
+  foreignKey: "appointmentId",
+  as: "review",
+  onUpdate: "CASCADE",
+  onDelete: "RESTRICT",
+});
+
+Review.belongsTo(Appointment, {
+  foreignKey: "appointmentId",
+  as: "appointment",
+  onUpdate: "CASCADE",
+  onDelete: "RESTRICT",
+});
+
+// ==========================================
+// USER - REVIEW
+// ==========================================
+
+User.hasMany(Review, {
+  foreignKey: "createdBy",
+  as: "reviews",
+  onUpdate: "CASCADE",
+  onDelete: "RESTRICT",
+});
+
+Review.belongsTo(User, {
+  foreignKey: "createdBy",
+  as: "author",
+  onUpdate: "CASCADE",
+  onDelete: "RESTRICT",
+});
+
+// ==========================================
+// USER - REVIEW REPLY
+// ==========================================
+
+User.hasMany(Review, {
+  foreignKey: "repliedBy",
+  as: "repliedReviews",
+  onUpdate: "CASCADE",
+  onDelete: "RESTRICT",
+});
+
+Review.belongsTo(User, {
+  foreignKey: "repliedBy",
+  as: "repliedByUser",
+  onUpdate: "CASCADE",
+  onDelete: "RESTRICT",
+});
+
+// ==========================================
 // EXPORT MODELS
 // ==========================================
 
 export {
   sequelize,
+
+  // User management
   User,
   Customer,
   Employee,
+
+  // Pet management
   PetType,
   Breed,
   Pet,
+
+  // Service management
   ServiceCategory,
   Service,
   ServicePrice,
   ComboService,
+
+  // Employee schedule management
   Shift,
   EmployeeSchedule,
+
+  // Appointment management
   Appointment,
   AppointmentDetail,
   ReservedSlot,
   AppointmentHistory,
+
+  // Care management
   CareRecord,
   CareImage,
+
+  // Invoice and payment management
+  Invoice,
+  Payment,
+
+  // Review management
+  Review,
 };

@@ -12,6 +12,9 @@ import {
   AppointmentHistory,
   CareRecord,
   CareImage,
+  Invoice,
+  Payment,
+  Review,
 } from "../../src/models/index.js";
 
 // Kiểm tra kết nối database
@@ -738,28 +741,317 @@ const testCareImageValidation = async () => {
   console.log("[PASS] Missing care record rejected");
 };
 
+// Kiểm tra validation của hóa đơn
+const testInvoiceValidation = async () => {
+  console.log("\nTesting invoice validations");
+
+  const validData = {
+    invoiceCode: "HD000001",
+    appointmentId: 1,
+    totalAmount: 280000,
+    createdBy: 1,
+  };
+
+  // Kiểm tra hóa đơn hợp lệ
+  const validInvoice = Invoice.build(validData);
+
+  await validInvoice.validate();
+
+  console.log("[PASS] Valid invoice");
+
+  // Kiểm tra trạng thái mặc định
+  assert.equal(validInvoice.status, "UNPAID");
+
+  console.log("[PASS] Default invoice status");
+
+  // Kiểm tra số tiền âm
+  const negativeAmount = Invoice.build({
+    ...validData,
+    totalAmount: -100000,
+  });
+
+  await assert.rejects(
+    () => negativeAmount.validate(),
+    (error) =>
+      error.errors?.some(
+        (item) => item.path === "totalAmount"
+      ) === true
+  );
+
+  console.log("[PASS] Negative invoice amount rejected");
+
+  // Kiểm tra thiếu mã hóa đơn
+  const missingCode = Invoice.build({
+    ...validData,
+    invoiceCode: null,
+  });
+
+  await assert.rejects(
+    () => missingCode.validate(),
+    (error) =>
+      error.errors?.some(
+        (item) => item.path === "invoiceCode"
+      ) === true
+  );
+
+  console.log("[PASS] Missing invoice code rejected");
+
+  // Kiểm tra trạng thái không hợp lệ
+  const invalidStatus = Invoice.build({
+    ...validData,
+    status: "INVALID",
+  });
+
+  await assert.rejects(
+    () => invalidStatus.validate(),
+    (error) =>
+      error.errors?.some(
+        (item) => item.path === "status"
+      ) === true
+  );
+
+  console.log("[PASS] Invalid invoice status rejected");
+};
+
+// Kiểm tra validation của thanh toán
+const testPaymentValidation = async () => {
+  console.log("\nTesting payment validations");
+
+  const validData = {
+    invoiceId: 1,
+    paymentMethod: "CASH",
+    amount: 280000,
+    confirmedBy: 1,
+  };
+
+  // Kiểm tra thanh toán tiền mặt
+  const cashPayment = Payment.build(validData);
+
+  await cashPayment.validate();
+
+  console.log("[PASS] Valid cash payment");
+
+  // Kiểm tra thời gian thanh toán mặc định
+  assert.ok(cashPayment.paidAt instanceof Date);
+
+  console.log("[PASS] Default payment time");
+
+  // Kiểm tra thanh toán chuyển khoản
+  const bankPayment = Payment.build({
+    ...validData,
+    paymentMethod: "BANK_TRANSFER",
+    transactionCode: "GD000001",
+  });
+
+  await bankPayment.validate();
+
+  console.log("[PASS] Valid bank transfer payment");
+
+  // Kiểm tra phương thức thanh toán không hợp lệ
+  const invalidMethod = Payment.build({
+    ...validData,
+    paymentMethod: "INVALID",
+  });
+
+  await assert.rejects(
+    () => invalidMethod.validate(),
+    (error) =>
+      error.errors?.some(
+        (item) => item.path === "paymentMethod"
+      ) === true
+  );
+
+  console.log("[PASS] Invalid payment method rejected");
+
+  // Kiểm tra số tiền âm
+  const negativeAmount = Payment.build({
+    ...validData,
+    amount: -50000,
+  });
+
+  await assert.rejects(
+    () => negativeAmount.validate(),
+    (error) =>
+      error.errors?.some(
+        (item) => item.path === "amount"
+      ) === true
+  );
+
+  console.log("[PASS] Negative payment amount rejected");
+
+  // Kiểm tra thiếu hóa đơn
+  const missingInvoice = Payment.build({
+    ...validData,
+    invoiceId: null,
+  });
+
+  await assert.rejects(
+    () => missingInvoice.validate(),
+    (error) =>
+      error.errors?.some(
+        (item) => item.path === "invoiceId"
+      ) === true
+  );
+
+  console.log("[PASS] Missing invoice rejected");
+};
+
+// Kiểm tra validation của đánh giá
+const testReviewValidation = async () => {
+  console.log("\nTesting review validations");
+
+  const validData = {
+    appointmentId: 1,
+    createdBy: 1,
+    rating: 5,
+    comment: "Excellent service",
+  };
+
+  // Kiểm tra đánh giá hợp lệ
+  const validReview = Review.build(validData);
+
+  await validReview.validate();
+
+  console.log("[PASS] Valid review");
+
+  // Kiểm tra trạng thái hiển thị mặc định
+  assert.equal(validReview.isVisible, true);
+
+  console.log("[PASS] Default review visibility");
+
+  // Kiểm tra các mức đánh giá hợp lệ
+  for (let rating = 1; rating <= 5; rating++) {
+    const review = Review.build({
+      ...validData,
+      rating,
+    });
+
+    await review.validate();
+
+    console.log(`[PASS] Valid rating: ${rating}`);
+  }
+
+  // Kiểm tra các mức đánh giá không hợp lệ
+  const invalidRatings = [0, -1, 6, 10, 4.5];
+
+  for (const rating of invalidRatings) {
+    const review = Review.build({
+      ...validData,
+      rating,
+    });
+
+    await assert.rejects(
+      () => review.validate(),
+      (error) =>
+        error.errors?.some(
+          (item) => item.path === "rating"
+        ) === true
+    );
+
+    console.log(`[PASS] Invalid rating rejected: ${rating}`);
+  }
+
+  // Kiểm tra đánh giá không có nhận xét
+  const noComment = Review.build({
+    ...validData,
+    comment: null,
+  });
+
+  await noComment.validate();
+
+  console.log("[PASS] Review without comment");
+
+  // Kiểm tra đánh giá có phản hồi
+  const repliedReview = Review.build({
+    ...validData,
+    reply: "Thank you for your feedback",
+    repliedBy: 2,
+    repliedAt: new Date(),
+  });
+
+  await repliedReview.validate();
+
+  console.log("[PASS] Review with reply");
+};
+
+// Kiểm tra danh sách Model đã đăng ký
+const testRegisteredModels = () => {
+  console.log("\nTesting registered models");
+
+  const expectedModels = [
+    "User",
+    "Customer",
+    "Employee",
+    "PetType",
+    "Breed",
+    "Pet",
+    "ServiceCategory",
+    "Service",
+    "ServicePrice",
+    "ComboService",
+    "Shift",
+    "EmployeeSchedule",
+    "Appointment",
+    "AppointmentDetail",
+    "ReservedSlot",
+    "AppointmentHistory",
+    "CareRecord",
+    "CareImage",
+    "Invoice",
+    "Payment",
+    "Review",
+  ];
+
+  const registeredModels = Object.keys(
+    sequelize.models
+  );
+
+  assert.deepEqual(
+    registeredModels.sort(),
+    expectedModels.sort(),
+    "Registered models do not match expected models"
+  );
+
+  console.log("[PASS] All 21 models registered");
+};
+
 // Chạy toàn bộ kiểm tra
 const runTests = async () => {
   try {
     console.log("Starting model tests\n");
 
+    // Database and model registration
     await testDatabaseConnection();
+    testRegisteredModels();
+
+    // Models and associations
     await testModels();
     await testAssociations();
 
+    // Service management
     await testServicePriceValidation();
     await testComboValidation();
 
+    // Employee schedule management
     await testShiftValidation();
     await testEmployeeScheduleValidation();
 
+    // Appointment management
     await testAppointmentValidation();
     await testAppointmentDetailValidation();
     await testReservedSlotValidation();
     await testAppointmentHistoryValidation();
 
+    // Care management
     await testCareRecordValidation();
     await testCareImageValidation();
+
+    // Invoice and payment management
+    await testInvoiceValidation();
+    await testPaymentValidation();
+
+    // Review management
+    await testReviewValidation();
 
     console.log("\nAll model tests passed");
   } catch (error) {

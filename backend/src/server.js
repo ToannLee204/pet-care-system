@@ -2,6 +2,7 @@ import app from "./app.js";
 import env from "./config/environment.js";
 import { connectDatabase } from "./config/database.js";
 import "./models/index.js";
+import "./config/auth.js";
 const startServer = async () => {
     try {
         // Kết nối database

@@ -16,6 +16,11 @@ import ComboService from "./combo-service.model.js";
 import Shift from "./shift.model.js";
 import EmployeeSchedule from "./employee-schedule.model.js";
 
+import Appointment from "./appointment.model.js";
+import AppointmentDetail from "./appointment-detail.model.js";
+import ReservedSlot from "./reserved-slot.model.js";
+import AppointmentHistory from "./appointment-history.model.js";
+
 // ==========================================
 // USER - CUSTOMER
 // ==========================================
@@ -229,6 +234,234 @@ EmployeeSchedule.belongsTo(Shift, {
 });
 
 // ==========================================
+// CUSTOMER - APPOINTMENT
+// ==========================================
+
+Customer.hasMany(Appointment, {
+  foreignKey: "customerId",
+  as: "appointments",
+  onUpdate: "CASCADE",
+  onDelete: "RESTRICT",
+});
+
+Appointment.belongsTo(Customer, {
+  foreignKey: "customerId",
+  as: "customer",
+  onUpdate: "CASCADE",
+  onDelete: "RESTRICT",
+});
+
+// ==========================================
+// PET - APPOINTMENT
+// ==========================================
+
+Pet.hasMany(Appointment, {
+  foreignKey: "petId",
+  as: "appointments",
+  onUpdate: "CASCADE",
+  onDelete: "RESTRICT",
+});
+
+Appointment.belongsTo(Pet, {
+  foreignKey: "petId",
+  as: "pet",
+  onUpdate: "CASCADE",
+  onDelete: "RESTRICT",
+});
+
+// ==========================================
+// EMPLOYEE - APPOINTMENT
+// ==========================================
+
+Employee.hasMany(Appointment, {
+  foreignKey: "employeeId",
+  as: "appointments",
+  onUpdate: "CASCADE",
+  onDelete: "RESTRICT",
+});
+
+Appointment.belongsTo(Employee, {
+  foreignKey: "employeeId",
+  as: "employee",
+  onUpdate: "CASCADE",
+  onDelete: "RESTRICT",
+});
+
+// ==========================================
+// REQUESTED EMPLOYEE - APPOINTMENT
+// ==========================================
+
+Employee.hasMany(Appointment, {
+  foreignKey: "requestedEmployeeId",
+  as: "requestedAppointments",
+  onUpdate: "CASCADE",
+  onDelete: "RESTRICT",
+});
+
+Appointment.belongsTo(Employee, {
+  foreignKey: "requestedEmployeeId",
+  as: "requestedEmployee",
+  onUpdate: "CASCADE",
+  onDelete: "RESTRICT",
+});
+
+// ==========================================
+// USER - APPOINTMENT
+// ==========================================
+
+User.hasMany(Appointment, {
+  foreignKey: "createdBy",
+  as: "createdAppointments",
+  onUpdate: "CASCADE",
+  onDelete: "RESTRICT",
+});
+
+Appointment.belongsTo(User, {
+  foreignKey: "createdBy",
+  as: "creator",
+  onUpdate: "CASCADE",
+  onDelete: "RESTRICT",
+});
+
+// ==========================================
+// APPOINTMENT - APPOINTMENT DETAIL
+// ==========================================
+
+Appointment.hasMany(AppointmentDetail, {
+  foreignKey: "appointmentId",
+  as: "details",
+  onUpdate: "CASCADE",
+  onDelete: "RESTRICT",
+});
+
+AppointmentDetail.belongsTo(Appointment, {
+  foreignKey: "appointmentId",
+  as: "appointment",
+  onUpdate: "CASCADE",
+  onDelete: "RESTRICT",
+});
+
+// ==========================================
+// SERVICE - APPOINTMENT DETAIL
+// ==========================================
+
+Service.hasMany(AppointmentDetail, {
+  foreignKey: "serviceId",
+  as: "appointmentDetails",
+  onUpdate: "CASCADE",
+  onDelete: "RESTRICT",
+});
+
+AppointmentDetail.belongsTo(Service, {
+  foreignKey: "serviceId",
+  as: "service",
+  onUpdate: "CASCADE",
+  onDelete: "RESTRICT",
+});
+
+// ==========================================
+// USER - APPOINTMENT DETAIL
+// ==========================================
+
+User.hasMany(AppointmentDetail, {
+  foreignKey: "addedBy",
+  as: "addedAppointmentDetails",
+  onUpdate: "CASCADE",
+  onDelete: "RESTRICT",
+});
+
+AppointmentDetail.belongsTo(User, {
+  foreignKey: "addedBy",
+  as: "addedByUser",
+  onUpdate: "CASCADE",
+  onDelete: "RESTRICT",
+});
+
+// ==========================================
+// APPOINTMENT - RESERVED SLOT
+// ==========================================
+
+Appointment.hasMany(ReservedSlot, {
+  foreignKey: "appointmentId",
+  as: "reservedSlots",
+  constraints: false,
+});
+
+ReservedSlot.belongsTo(Appointment, {
+  foreignKey: "appointmentId",
+  as: "appointment",
+  constraints: false,
+});
+
+// ==========================================
+// EMPLOYEE - RESERVED SLOT
+// ==========================================
+
+Employee.hasMany(ReservedSlot, {
+  foreignKey: "employeeId",
+  as: "reservedSlots",
+  constraints: false,
+});
+
+ReservedSlot.belongsTo(Employee, {
+  foreignKey: "employeeId",
+  as: "employee",
+  constraints: false,
+});
+
+// ==========================================
+// PET - RESERVED SLOT
+// ==========================================
+
+Pet.hasMany(ReservedSlot, {
+  foreignKey: "petId",
+  as: "reservedSlots",
+  constraints: false,
+});
+
+ReservedSlot.belongsTo(Pet, {
+  foreignKey: "petId",
+  as: "pet",
+  constraints: false,
+});
+
+// ==========================================
+// APPOINTMENT - APPOINTMENT HISTORY
+// ==========================================
+
+Appointment.hasMany(AppointmentHistory, {
+  foreignKey: "appointmentId",
+  as: "histories",
+  onUpdate: "CASCADE",
+  onDelete: "RESTRICT",
+});
+
+AppointmentHistory.belongsTo(Appointment, {
+  foreignKey: "appointmentId",
+  as: "appointment",
+  onUpdate: "CASCADE",
+  onDelete: "RESTRICT",
+});
+
+// ==========================================
+// USER - APPOINTMENT HISTORY
+// ==========================================
+
+User.hasMany(AppointmentHistory, {
+  foreignKey: "changedBy",
+  as: "appointmentHistories",
+  onUpdate: "CASCADE",
+  onDelete: "RESTRICT",
+});
+
+AppointmentHistory.belongsTo(User, {
+  foreignKey: "changedBy",
+  as: "changedByUser",
+  onUpdate: "CASCADE",
+  onDelete: "RESTRICT",
+});
+
+// ==========================================
 // EXPORT MODELS
 // ==========================================
 
@@ -246,4 +479,8 @@ export {
   ComboService,
   Shift,
   EmployeeSchedule,
+  Appointment,
+  AppointmentDetail,
+  ReservedSlot,
+  AppointmentHistory,
 };

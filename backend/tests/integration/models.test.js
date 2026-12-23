@@ -6,6 +6,10 @@ import {
   ComboService,
   Shift,
   EmployeeSchedule,
+  Appointment,
+  AppointmentDetail,
+  ReservedSlot,
+  AppointmentHistory,
 } from "../../src/models/index.js";
 
 // Kiểm tra kết nối database
@@ -293,6 +297,259 @@ const testEmployeeScheduleValidation = async () => {
   console.log("[PASS] Missing work date rejected");
 };
 
+// Kiểm tra validation của lịch hẹn
+const testAppointmentValidation = async () => {
+  console.log("\nTesting appointment validations");
+
+  const validData = {
+    appointmentCode: "LH000001",
+    customerId: 1,
+    petId: 1,
+    employeeId: 1,
+    createdBy: 1,
+    startTime: new Date("2026-12-25T09:00:00+07:00"),
+    endTime: new Date("2026-12-25T10:30:00+07:00"),
+    totalDuration: 90,
+    weight: 4.5,
+    furType: "LONG",
+    estimatedPrice: 200000,
+    totalPrice: 200000,
+  };
+
+  // Kiểm tra lịch hẹn hợp lệ
+  const validAppointment = Appointment.build(validData);
+
+  await validAppointment.validate();
+
+  console.log("[PASS] Valid appointment");
+
+  // Kiểm tra trạng thái mặc định
+  assert.equal(validAppointment.status, "PENDING");
+
+  console.log("[PASS] Default appointment status");
+
+  // Kiểm tra nguồn đặt lịch mặc định
+  assert.equal(validAppointment.bookingSource, "ONLINE");
+
+  console.log("[PASS] Default booking source");
+
+  // Kiểm tra thời gian kết thúc không hợp lệ
+  const invalidTime = Appointment.build({
+    ...validData,
+    endTime: new Date("2026-12-25T08:00:00+07:00"),
+  });
+
+  await assert.rejects(
+    () => invalidTime.validate(),
+    /End time must be greater than start time/
+  );
+
+  console.log("[PASS] Invalid appointment time rejected");
+
+  // Kiểm tra tổng thời lượng không khớp
+  const invalidDuration = Appointment.build({
+    ...validData,
+    totalDuration: 60,
+  });
+
+  await assert.rejects(
+    () => invalidDuration.validate(),
+    /Appointment duration does not match time range/
+  );
+
+  console.log("[PASS] Incorrect duration rejected");
+
+  // Kiểm tra trạng thái không hợp lệ
+  const invalidStatus = Appointment.build({
+    ...validData,
+    status: "INVALID",
+  });
+
+  await assert.rejects(
+    () => invalidStatus.validate(),
+    (error) =>
+      error.errors?.some(
+        (item) => item.path === "status"
+      ) === true
+  );
+
+  console.log("[PASS] Invalid appointment status rejected");
+
+  // Kiểm tra giá âm
+  const negativePrice = Appointment.build({
+    ...validData,
+    totalPrice: -100000,
+  });
+
+  await assert.rejects(
+    () => negativePrice.validate(),
+    (error) =>
+      error.errors?.some(
+        (item) => item.path === "totalPrice"
+      ) === true
+  );
+
+  console.log("[PASS] Negative total price rejected");
+};
+
+// Kiểm tra validation của chi tiết lịch hẹn
+const testAppointmentDetailValidation = async () => {
+  console.log("\nTesting appointment detail validations");
+
+  const validData = {
+    appointmentId: 1,
+    serviceId: 1,
+    serviceName: "Pet Bath",
+    price: 150000,
+    duration: 45,
+    addedBy: 1,
+  };
+
+  // Kiểm tra chi tiết hợp lệ
+  const validDetail = AppointmentDetail.build(validData);
+
+  await validDetail.validate();
+
+  console.log("[PASS] Valid appointment detail");
+
+  // Kiểm tra loại dịch vụ mặc định
+  assert.equal(validDetail.detailType, "ORIGINAL");
+
+  console.log("[PASS] Default detail type");
+
+  // Kiểm tra dịch vụ phát sinh chưa được xác nhận
+  const unapprovedDetail = AppointmentDetail.build({
+    ...validData,
+    detailType: "ADDITIONAL",
+    customerApprovedAt: null,
+  });
+
+  await assert.rejects(
+    () => unapprovedDetail.validate(),
+    /Additional service requires customer approval/
+  );
+
+  console.log("[PASS] Unapproved additional service rejected");
+
+  // Kiểm tra dịch vụ phát sinh đã được xác nhận
+  const approvedDetail = AppointmentDetail.build({
+    ...validData,
+    detailType: "ADDITIONAL",
+    customerApprovedAt: new Date(),
+  });
+
+  await approvedDetail.validate();
+
+  console.log("[PASS] Approved additional service");
+
+  // Kiểm tra thời lượng không hợp lệ
+  const invalidDuration = AppointmentDetail.build({
+    ...validData,
+    duration: 40,
+  });
+
+  await assert.rejects(
+    () => invalidDuration.validate(),
+    /Duration must be a multiple of 15 minutes/
+  );
+
+  console.log("[PASS] Invalid detail duration rejected");
+};
+
+// Kiểm tra validation của khung giờ
+const testReservedSlotValidation = async () => {
+  console.log("\nTesting reserved slot validations");
+
+  const validData = {
+    appointmentId: 1,
+    employeeId: 1,
+    petId: 1,
+    slotTime: new Date("2026-12-25T09:15:00+07:00"),
+  };
+
+  // Kiểm tra khung giờ hợp lệ
+  const validSlot = ReservedSlot.build(validData);
+
+  await validSlot.validate();
+
+  console.log("[PASS] Valid reserved slot");
+
+  // Kiểm tra khung giờ sai phút
+  const invalidMinute = ReservedSlot.build({
+    ...validData,
+    slotTime: new Date("2026-12-25T09:10:00+07:00"),
+  });
+
+  await assert.rejects(
+    () => invalidMinute.validate(),
+    /Slot time must follow 15-minute intervals/
+  );
+
+  console.log("[PASS] Invalid slot minute rejected");
+
+  // Kiểm tra khung giờ sai giây
+  const invalidSecond = ReservedSlot.build({
+    ...validData,
+    slotTime: new Date("2026-12-25T09:15:30+07:00"),
+  });
+
+  await assert.rejects(
+    () => invalidSecond.validate(),
+    /Slot time must follow 15-minute intervals/
+  );
+
+  console.log("[PASS] Invalid slot second rejected");
+};
+
+// Kiểm tra validation của lịch sử lịch hẹn
+const testAppointmentHistoryValidation = async () => {
+  console.log("\nTesting appointment history validations");
+
+  const validData = {
+    appointmentId: 1,
+    changedBy: 1,
+    action: "CREATED",
+    oldStatus: null,
+    newStatus: "PENDING",
+  };
+
+  // Kiểm tra lịch sử hợp lệ
+  const validHistory = AppointmentHistory.build(validData);
+
+  await validHistory.validate();
+
+  console.log("[PASS] Valid appointment history");
+
+  // Kiểm tra lịch sử do hệ thống tạo
+  const systemHistory = AppointmentHistory.build({
+    ...validData,
+    changedBy: null,
+    action: "EXPIRED",
+    oldStatus: "PENDING",
+    newStatus: "CANCELLED",
+  });
+
+  await systemHistory.validate();
+
+  console.log("[PASS] System-generated history");
+
+  // Kiểm tra trạng thái không hợp lệ
+  const invalidStatus = AppointmentHistory.build({
+    ...validData,
+    newStatus: "INVALID",
+  });
+
+  await assert.rejects(
+    () => invalidStatus.validate(),
+    (error) =>
+      error.errors?.some(
+        (item) => item.path === "newStatus"
+      ) === true
+  );
+
+  console.log("[PASS] Invalid history status rejected");
+};
+
 // Chạy toàn bộ kiểm tra
 const runTests = async () => {
   try {
@@ -301,10 +558,17 @@ const runTests = async () => {
     await testDatabaseConnection();
     await testModels();
     await testAssociations();
+
     await testServicePriceValidation();
     await testComboValidation();
+
     await testShiftValidation();
     await testEmployeeScheduleValidation();
+
+    await testAppointmentValidation();
+    await testAppointmentDetailValidation();
+    await testReservedSlotValidation();
+    await testAppointmentHistoryValidation();
 
     console.log("\nAll model tests passed");
   } catch (error) {

@@ -1,38 +1,141 @@
-import { sequelize } from "../../src/models/index.js";
+import {
+  sequelize,
+  User,
+  Customer,
+  Employee,
+  PetType,
+  Breed,
+  Pet,
+} from "../../src/models/index.js";
 
 const testModels = async () => {
-    try {
-        await sequelize.authenticate();
+  try {
+    // 1. Kiểm tra kết nối database
+    await sequelize.authenticate();
 
-        console.log("Database connected successfully");
+    console.log("Database connection successful");
 
-        console.log("\n========== MODELS ==========");
+    // 2. Kiểm tra các Model
+    const models = [
+      User,
+      Customer,
+      Employee,
+      PetType,
+      Breed,
+      Pet,
+    ];
 
-        const models = Object.values(sequelize.models);
+    for (const model of models) {
+      await model.findOne();
 
-        for (const model of models) {
-            console.log(`Model: ${model.name}`);
-            console.log(`Table: ${model.getTableName()}`);
-
-            const associations = Object.keys(model.associations);
-
-            console.log("Associations:", associations);
-
-            await model.findOne();
-
-            console.log("Query: OK");
-            console.log("----------------------------");
-        }
-
-        console.log(`Total models: ${models.length}`);
-        console.log("All models checked successfully");
-    } catch (error) {
-        console.error("Model test failed:", error.message);
-
-        process.exitCode = 1;
-    } finally {
-        await sequelize.close();
+      console.log(`[PASS] ${model.name} model`);
     }
+
+    // 3. Kiểm tra quan hệ User - Customer - Employee
+    await User.findOne({
+      include: [
+        {
+          model: Customer,
+          as: "customer",
+        },
+        {
+          model: Employee,
+          as: "employee",
+        },
+      ],
+    });
+
+    console.log("[PASS] User associations");
+
+    // 4. Kiểm tra quan hệ Customer - User - Pet
+    await Customer.findOne({
+      include: [
+        {
+          model: User,
+          as: "user",
+        },
+        {
+          model: Pet,
+          as: "pets",
+        },
+      ],
+    });
+
+    console.log("[PASS] Customer associations");
+
+    // 5. Kiểm tra quan hệ Employee - User
+    await Employee.findOne({
+      include: [
+        {
+          model: User,
+          as: "user",
+        },
+      ],
+    });
+
+    console.log("[PASS] Employee associations");
+
+    // 6. Kiểm tra quan hệ PetType - Breed
+    await PetType.findOne({
+      include: [
+        {
+          model: Breed,
+          as: "breeds",
+        },
+      ],
+    });
+
+    console.log("[PASS] PetType associations");
+
+    // 7. Kiểm tra quan hệ Breed - PetType - Pet
+    await Breed.findOne({
+      include: [
+        {
+          model: PetType,
+          as: "petType",
+        },
+        {
+          model: Pet,
+          as: "pets",
+        },
+      ],
+    });
+
+    console.log("[PASS] Breed associations");
+
+    // 8. Kiểm tra quan hệ Pet - Customer - Breed - PetType
+    await Pet.findOne({
+      include: [
+        {
+          model: Customer,
+          as: "customer",
+        },
+        {
+          model: Breed,
+          as: "breed",
+          include: [
+            {
+              model: PetType,
+              as: "petType",
+            },
+          ],
+        },
+      ],
+    });
+
+    console.log("[PASS] Pet associations");
+
+    console.log("All model tests passed");
+  } catch (error) {
+    console.error("[FAIL] Model test failed");
+    console.error(error);
+
+    process.exitCode = 1;
+  } finally {
+    await sequelize.close();
+
+    console.log("Database connection closed");
+  }
 };
 
 testModels();

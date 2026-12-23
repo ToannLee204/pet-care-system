@@ -1,1 +1,60 @@
 import { User, Customer, Employee } from "../../models/index.js";
+import { Op } from "sequelize";
+
+// Lấy danh sách tài khoản kết hợp tìm kiếm, lọc và phân trang
+export async function findUsers({
+    search,
+    role,
+    status,
+    limit,
+    offset,
+}) {
+    const where = {};
+
+    // Lọc theo vai trò
+    if (role) {
+        where.role = role;
+    }
+
+    // Lọc theo trạng thái
+    if (status) {
+        where.status = status;
+    }
+
+    // Tìm kiếm theo tên hiển thị hoặc email
+    if (search) {
+        const keyword = search.replace(/[\\%_]/g, "\\$&");
+        const pattern = `%${keyword}%`;
+
+        where[Op.or] = [
+            {
+                displayName: {
+                    [Op.like]: pattern,
+                },
+            },
+            {
+                email: {
+                    [Op.like]: pattern,
+                },
+            },
+        ];
+    }
+
+    return User.findAndCountAll({
+        attributes: [
+            "id",
+            "email",
+            "displayName",
+            "avatar",
+            "role",
+            "status",
+            "createdAt",
+        ],
+        where,
+        limit,
+        offset,
+        order: [
+            ["id", "DESC"],
+        ],
+    });
+}

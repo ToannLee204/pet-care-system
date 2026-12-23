@@ -1,1 +1,28 @@
 import { z } from "zod";
+
+import {
+    USER_ROLES,
+    USER_STATUSES,
+} from "../../constants/user.constant.js";
+
+import {
+    paginationQuerySchema,
+} from "../../validations/pagination.validation.js";
+
+// Kiểm tra dữ liệu truy vấn danh sách tài khoản
+export const getUsersSchema = z.object({
+    query: paginationQuerySchema.extend({
+        search: z.string()
+            .trim()
+            .max(255, "Từ khóa tìm kiếm không được vượt quá 255 ký tự")
+            .optional(),
+
+        role: z.enum(Object.values(USER_ROLES), {
+            error: "Vai trò không hợp lệ",
+        }).optional(),
+
+        status: z.enum(Object.values(USER_STATUSES), {
+            error: "Trạng thái tài khoản không hợp lệ",
+        }).optional(),
+    }),
+});

@@ -8,6 +8,8 @@ import { validate } from "../../middlewares/validate.middleware.js";
 
 import { USER_ROLES } from "../../constants/user.constant.js";
 
+import { getUsersSchema } from "./user.validation.js";
+
 const router = express.Router();
 
 // Yêu cầu đăng nhập đối với toàn bộ API của module User
@@ -17,6 +19,12 @@ router.use(authenticate);
 
 
 // API quản lý tài khoản dành cho Admin
-
+// Lấy danh sách tài khoản
+router.get(
+    "/",
+    authorize(USER_ROLES.ADMIN),
+    validate(getUsersSchema),
+    userController.getUsers
+);
 
 export default router;

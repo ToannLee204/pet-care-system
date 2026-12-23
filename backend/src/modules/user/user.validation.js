@@ -26,3 +26,19 @@ export const getUsersSchema = z.object({
         }).optional(),
     }),
 });
+
+// Kiểm tra ID tài khoản
+export const userIdParamsSchema = z.strictObject({
+    id: z.string()
+        .regex(/^[1-9]\d{0,9}$/, "ID tài khoản không hợp lệ")
+        .transform(Number)
+        .refine(
+            (value) => value <= 4294967295,
+            "ID tài khoản vượt quá phạm vi cho phép"
+        ),
+});
+
+// Kiểm tra dữ liệu lấy chi tiết tài khoản
+export const getUserByIdSchema = z.object({
+    params: userIdParamsSchema,
+});

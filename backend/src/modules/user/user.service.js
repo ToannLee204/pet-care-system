@@ -31,3 +31,41 @@ export async function getUsers(query) {
         pagination: buildPagination(query, count),
     };
 }
+
+// Lấy chi tiết tài khoản
+export async function getUserById(id) {
+    const account = await userRepository.findUserById(id);
+
+    if (!account) {
+        throw new AppError(
+            "Tài khoản không tồn tại",
+            HTTP_STATUS.NOT_FOUND
+        );
+    }
+
+    const {
+        customer,
+        employee,
+        ...user
+    } = account.get({ plain: true });
+
+    let profile = null;
+
+    switch (user.role) {
+        case USER_ROLES.CUSTOMER:
+            profile = customer ?? null;
+            break;
+
+        case USER_ROLES.STAFF:
+            profile = employee ?? null;
+            break;
+
+        default:
+            profile = null;
+    }
+
+    return {
+        user,
+        profile,
+    };
+}

@@ -8,7 +8,10 @@ import { validate } from "../../middlewares/validate.middleware.js";
 
 import { USER_ROLES } from "../../constants/user.constant.js";
 
-import { getUsersSchema } from "./user.validation.js";
+import {
+    getUsersSchema,
+    getUserByIdSchema,
+} from "./user.validation.js";
 
 const router = express.Router();
 
@@ -25,6 +28,14 @@ router.get(
     authorize(USER_ROLES.ADMIN),
     validate(getUsersSchema),
     userController.getUsers
+);
+
+// Lấy chi tiết tài khoản
+router.get(
+    "/:id",
+    authorize(USER_ROLES.ADMIN),
+    validate(getUserByIdSchema),
+    userController.getUserById
 );
 
 export default router;

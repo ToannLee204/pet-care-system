@@ -58,3 +58,52 @@ export async function findUsers({
         ],
     });
 }
+
+// Lấy chi tiết tài khoản và hồ sơ liên quan
+export async function findUserById(id) {
+    return User.findByPk(id, {
+        attributes: [
+            "id",
+            "email",
+            "displayName",
+            "avatar",
+            "role",
+            "status",
+            "createdAt",
+            "updatedAt",
+        ],
+        include: [
+            {
+                model: Customer,
+                as: "customer",
+                required: false,
+                attributes: [
+                    "id",
+                    "fullName",
+                    "phone",
+                    "email",
+                    "gender",
+                    "dateOfBirth",
+                    "address",
+                ],
+            },
+            {
+                model: Employee,
+                as: "employee",
+                required: false,
+                attributes: [
+                    "id",
+                    "employeeCode",
+                    "fullName",
+                    "phone",
+                    "gender",
+                    "dateOfBirth",
+                    "address",
+                    "hireDate",
+                    "description",
+                    "status",
+                ],
+            },
+        ],
+    });
+}

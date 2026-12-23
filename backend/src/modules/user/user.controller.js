@@ -16,3 +16,16 @@ export async function getUsers(req, res) {
         pagination: result.pagination,
     });
 }
+
+// Lấy chi tiết tài khoản
+export async function getUserById(req, res) {
+    const { id } = req.validated.params;
+
+    const result = await userService.getUserById(id);
+
+    return sendSuccess(res, {
+        statusCode: HTTP_STATUS.OK,
+        message: "Lấy chi tiết tài khoản thành công",
+        data: result,
+    });
+}

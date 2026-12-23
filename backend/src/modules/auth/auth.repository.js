@@ -1,6 +1,7 @@
 import {
     User,
     Customer,
+    Employee,
 } from "../../models/index.js";
 
 /**
@@ -39,3 +40,42 @@ export function findUserByEmail(email) {
         ],
     });
 }
+
+/**
+ * Lấy hồ sơ khách hàng theo User ID
+ */
+export function findCustomerByUserId(userId) {
+    return Customer.findOne({
+        where: { userId },
+        attributes: [
+            "id",
+            "fullName",
+            "phone",
+            "email",
+            "gender",
+            "dateOfBirth",
+            "address",
+        ],
+    });
+}
+
+/**
+ * Lấy hồ sơ nhân viên theo User ID
+ */
+export function findEmployeeByUserId(userId) {
+    return Employee.findOne({
+        where: { userId },
+        attributes: [
+            "id",
+            "employeeCode",
+            "fullName",
+            "phone",
+            "gender",
+            "dateOfBirth",
+            "address",
+            "hireDate",
+            "status",
+        ],
+    });
+}
+

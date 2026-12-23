@@ -122,3 +122,39 @@ export async function login({ email, password }) {
         },
     };
 }
+
+/**
+ * Lấy thông tin tài khoản hiện tại
+ */
+export async function getCurrentUser({
+    id,
+    email,
+    displayName,
+    avatar,
+    role,
+    status,
+}) {
+    let profile = null;
+
+    // Lấy hồ sơ khách hàng
+    if (role === USER_ROLES.CUSTOMER) {
+        profile = await authRepository.findCustomerByUserId(id);
+    }
+
+    // Lấy hồ sơ nhân viên
+    else if (role === USER_ROLES.STAFF) {
+        profile = await authRepository.findEmployeeByUserId(id);
+    }
+
+    return {
+        user: {
+            id,
+            email,
+            displayName,
+            avatar,
+            role,
+            status,
+        },
+        profile,
+    };
+}

@@ -36,3 +36,18 @@ export async function login(req, res) {
         data: result,
     });
 }
+
+/**
+ * Lấy thông tin tài khoản hiện tại
+ */
+export async function getCurrentUser(req, res) {
+    const result = await authService.getCurrentUser(req.user);
+
+    res.set("Cache-Control", "no-store");
+
+    return sendSuccess(res, {
+        statusCode: HTTP_STATUS.OK,
+        message: "Lấy thông tin tài khoản thành công",
+        data: result,
+    });
+}

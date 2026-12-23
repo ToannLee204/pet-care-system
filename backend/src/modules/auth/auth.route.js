@@ -8,6 +8,7 @@ import {
 } from "./auth.validation.js";
 
 import { validate } from "../../middlewares/validate.middleware.js";
+import { authenticate } from "../../middlewares/auth.middleware.js";
 
 const router = express.Router();
 
@@ -23,6 +24,13 @@ router.post(
     "/login",
     validate(loginSchema),
     authController.login
+);
+
+// Lấy thông tin tài khoản hiện tại
+router.get(
+    "/me",
+    authenticate,
+    authController.getCurrentUser
 );
 
 export default router;

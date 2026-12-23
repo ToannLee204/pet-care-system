@@ -43,15 +43,15 @@ export async function authenticate(req, res, next) {
 
     // Tìm tài khoản trong Database
     const user = await User.findByPk(payload.userId, {
-        attributes: [
-            "id",
-            "email",
-            "displayName",
-            "role",
-            "status",
-        ],
+    attributes: [
+        "id",
+        "email",
+        "displayName",
+        "avatar",
+        "role",
+        "status",
+    ],
     });
-
     // Kiểm tra tài khoản tồn tại
     if (!user) {
         res.set("WWW-Authenticate", 'Bearer error="invalid_token"');
@@ -75,6 +75,7 @@ export async function authenticate(req, res, next) {
         id: user.id,
         email: user.email,
         displayName: user.displayName,
+        avatar: user.avatar,
         role: user.role,
         status: user.status,
     };

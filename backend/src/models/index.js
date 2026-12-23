@@ -21,6 +21,9 @@ import AppointmentDetail from "./appointment-detail.model.js";
 import ReservedSlot from "./reserved-slot.model.js";
 import AppointmentHistory from "./appointment-history.model.js";
 
+import CareRecord from "./care-record.model.js";
+import CareImage from "./care-image.model.js";
+
 // ==========================================
 // USER - CUSTOMER
 // ==========================================
@@ -462,6 +465,60 @@ AppointmentHistory.belongsTo(User, {
 });
 
 // ==========================================
+// APPOINTMENT - CARE RECORD
+// ==========================================
+
+Appointment.hasMany(CareRecord, {
+  foreignKey: "appointmentId",
+  as: "careRecords",
+  onUpdate: "CASCADE",
+  onDelete: "RESTRICT",
+});
+
+CareRecord.belongsTo(Appointment, {
+  foreignKey: "appointmentId",
+  as: "appointment",
+  onUpdate: "CASCADE",
+  onDelete: "RESTRICT",
+});
+
+// ==========================================
+// EMPLOYEE - CARE RECORD
+// ==========================================
+
+Employee.hasMany(CareRecord, {
+  foreignKey: "employeeId",
+  as: "careRecords",
+  onUpdate: "CASCADE",
+  onDelete: "RESTRICT",
+});
+
+CareRecord.belongsTo(Employee, {
+  foreignKey: "employeeId",
+  as: "employee",
+  onUpdate: "CASCADE",
+  onDelete: "RESTRICT",
+});
+
+// ==========================================
+// CARE RECORD - CARE IMAGE
+// ==========================================
+
+CareRecord.hasMany(CareImage, {
+  foreignKey: "careRecordId",
+  as: "images",
+  onUpdate: "CASCADE",
+  onDelete: "CASCADE",
+});
+
+CareImage.belongsTo(CareRecord, {
+  foreignKey: "careRecordId",
+  as: "careRecord",
+  onUpdate: "CASCADE",
+  onDelete: "CASCADE",
+});
+
+// ==========================================
 // EXPORT MODELS
 // ==========================================
 
@@ -483,4 +540,6 @@ export {
   AppointmentDetail,
   ReservedSlot,
   AppointmentHistory,
+  CareRecord,
+  CareImage,
 };

@@ -10,6 +10,8 @@ import {
   AppointmentDetail,
   ReservedSlot,
   AppointmentHistory,
+  CareRecord,
+  CareImage,
 } from "../../src/models/index.js";
 
 // Kiểm tra kết nối database
@@ -550,6 +552,192 @@ const testAppointmentHistoryValidation = async () => {
   console.log("[PASS] Invalid history status rejected");
 };
 
+// Kiểm tra validation của nhật ký chăm sóc
+const testCareRecordValidation = async () => {
+  console.log("\nTesting care record validations");
+
+  const validData = {
+    appointmentId: 1,
+    employeeId: 1,
+    content: "Pet bathing completed",
+  };
+
+  // Kiểm tra nhật ký hợp lệ
+  const validRecord = CareRecord.build(validData);
+
+  await validRecord.validate();
+
+  console.log("[PASS] Valid care record");
+
+  // Kiểm tra quyền hiển thị mặc định
+  assert.equal(validRecord.isPublic, false);
+
+  console.log("[PASS] Default care record visibility");
+
+  // Kiểm tra nhật ký được chia sẻ
+  const publicRecord = CareRecord.build({
+    ...validData,
+    isPublic: true,
+  });
+
+  await publicRecord.validate();
+
+  assert.equal(publicRecord.isPublic, true);
+
+  console.log("[PASS] Public care record");
+
+  // Kiểm tra nội dung rỗng
+  const emptyContent = CareRecord.build({
+    ...validData,
+    content: "",
+  });
+
+  await assert.rejects(
+    () => emptyContent.validate(),
+    /Care record content cannot be empty/
+  );
+
+  console.log("[PASS] Empty care record content rejected");
+
+  // Kiểm tra nội dung chỉ chứa khoảng trắng
+  const blankContent = CareRecord.build({
+    ...validData,
+    content: "     ",
+  });
+
+  await assert.rejects(
+    () => blankContent.validate(),
+    /Care record content cannot be empty/
+  );
+
+  console.log("[PASS] Blank care record content rejected");
+
+  // Kiểm tra thiếu lịch hẹn
+  const missingAppointment = CareRecord.build({
+    ...validData,
+    appointmentId: null,
+  });
+
+  await assert.rejects(
+    () => missingAppointment.validate(),
+    (error) =>
+      error.errors?.some(
+        (item) => item.path === "appointmentId"
+      ) === true
+  );
+
+  console.log("[PASS] Missing appointment rejected");
+
+  // Kiểm tra thiếu nhân viên
+  const missingEmployee = CareRecord.build({
+    ...validData,
+    employeeId: null,
+  });
+
+  await assert.rejects(
+    () => missingEmployee.validate(),
+    (error) =>
+      error.errors?.some(
+        (item) => item.path === "employeeId"
+      ) === true
+  );
+
+  console.log("[PASS] Missing employee rejected");
+};
+
+// Kiểm tra validation của hình ảnh chăm sóc
+const testCareImageValidation = async () => {
+  console.log("\nTesting care image validations");
+
+  const validData = {
+    careRecordId: 1,
+    imageUrl: "uploads/care/test-image.jpg",
+    imageType: "BEFORE",
+  };
+
+  // Kiểm tra các loại hình ảnh hợp lệ
+  const imageTypes = [
+    "BEFORE",
+    "DURING",
+    "AFTER",
+  ];
+
+  for (const imageType of imageTypes) {
+    const image = CareImage.build({
+      ...validData,
+      imageType,
+    });
+
+    await image.validate();
+
+    console.log(`[PASS] Valid image type: ${imageType}`);
+  }
+
+  // Kiểm tra loại hình ảnh không hợp lệ
+  const invalidType = CareImage.build({
+    ...validData,
+    imageType: "INVALID",
+  });
+
+  await assert.rejects(
+    () => invalidType.validate(),
+    (error) =>
+      error.errors?.some(
+        (item) => item.path === "imageType"
+      ) === true
+  );
+
+  console.log("[PASS] Invalid image type rejected");
+
+  // Kiểm tra đường dẫn ảnh rỗng
+  const emptyUrl = CareImage.build({
+    ...validData,
+    imageUrl: "",
+  });
+
+  await assert.rejects(
+    () => emptyUrl.validate(),
+    (error) =>
+      error.errors?.some(
+        (item) => item.path === "imageUrl"
+      ) === true
+  );
+
+  console.log("[PASS] Empty image URL rejected");
+
+  // Kiểm tra đường dẫn vượt quá 500 ký tự
+  const longUrl = CareImage.build({
+    ...validData,
+    imageUrl: "a".repeat(501),
+  });
+
+  await assert.rejects(
+    () => longUrl.validate(),
+    (error) =>
+      error.errors?.some(
+        (item) => item.path === "imageUrl"
+      ) === true
+  );
+
+  console.log("[PASS] Oversized image URL rejected");
+
+  // Kiểm tra thiếu nhật ký chăm sóc
+  const missingCareRecord = CareImage.build({
+    ...validData,
+    careRecordId: null,
+  });
+
+  await assert.rejects(
+    () => missingCareRecord.validate(),
+    (error) =>
+      error.errors?.some(
+        (item) => item.path === "careRecordId"
+      ) === true
+  );
+
+  console.log("[PASS] Missing care record rejected");
+};
+
 // Chạy toàn bộ kiểm tra
 const runTests = async () => {
   try {
@@ -569,6 +757,9 @@ const runTests = async () => {
     await testAppointmentDetailValidation();
     await testReservedSlotValidation();
     await testAppointmentHistoryValidation();
+
+    await testCareRecordValidation();
+    await testCareImageValidation();
 
     console.log("\nAll model tests passed");
   } catch (error) {

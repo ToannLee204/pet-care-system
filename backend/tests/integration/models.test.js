@@ -1,133 +1,163 @@
+import assert from "node:assert/strict";
+
 import {
   sequelize,
-  User,
-  Customer,
-  Employee,
-  PetType,
-  Breed,
-  Pet,
+  ServicePrice,
+  ComboService,
 } from "../../src/models/index.js";
 
+// Kiểm tra kết nối database
+const testDatabaseConnection = async () => {
+  await sequelize.authenticate();
+
+  console.log("[PASS] Database connection");
+};
+
+// Kiểm tra truy vấn từng Model
 const testModels = async () => {
-  try {
-    // 1. Kiểm tra kết nối database
-    await sequelize.authenticate();
+  const models = Object.values(sequelize.models);
 
-    console.log("Database connection successful");
+  console.log("\nTesting models");
 
-    // 2. Kiểm tra các Model
-    const models = [
-      User,
-      Customer,
-      Employee,
-      PetType,
-      Breed,
-      Pet,
-    ];
+  for (const model of models) {
+    await model.findOne();
 
-    for (const model of models) {
-      await model.findOne();
+    console.log(`[PASS] ${model.name} model`);
+  }
 
-      console.log(`[PASS] ${model.name} model`);
+  console.log(`Total models tested: ${models.length}`);
+};
+
+// Kiểm tra toàn bộ quan hệ giữa các Model
+const testAssociations = async () => {
+  const models = Object.values(sequelize.models);
+
+  let totalAssociations = 0;
+
+  console.log("\nTesting associations");
+
+  for (const model of models) {
+    const associations = Object.values(model.associations);
+
+    for (const association of associations) {
+      await model.findOne({
+        include: [
+          {
+            association: association.as,
+            required: false,
+          },
+        ],
+      });
+
+      console.log(
+        `[PASS] ${model.name}.${association.as}`
+      );
+
+      totalAssociations++;
     }
+  }
 
-    // 3. Kiểm tra quan hệ User - Customer - Employee
-    await User.findOne({
-      include: [
-        {
-          model: Customer,
-          as: "customer",
-        },
-        {
-          model: Employee,
-          as: "employee",
-        },
-      ],
-    });
+  console.log(
+    `Total associations tested: ${totalAssociations}`
+  );
+};
 
-    console.log("[PASS] User associations");
+// Kiểm tra validation của bảng giá
+const testServicePriceValidation = async () => {
+  console.log("\nTesting service price validations");
 
-    // 4. Kiểm tra quan hệ Customer - User - Pet
-    await Customer.findOne({
-      include: [
-        {
-          model: User,
-          as: "user",
-        },
-        {
-          model: Pet,
-          as: "pets",
-        },
-      ],
-    });
+  const validData = {
+    serviceId: 1,
+    petTypeId: 1,
+    furType: "SHORT",
+    minWeight: 0,
+    maxWeight: 5,
+    price: 100000,
+    duration: 30,
+  };
 
-    console.log("[PASS] Customer associations");
+  // Kiểm tra dữ liệu hợp lệ
+  const validPrice = ServicePrice.build(validData);
 
-    // 5. Kiểm tra quan hệ Employee - User
-    await Employee.findOne({
-      include: [
-        {
-          model: User,
-          as: "user",
-        },
-      ],
-    });
+  await validPrice.validate();
 
-    console.log("[PASS] Employee associations");
+  console.log("[PASS] Valid service price");
 
-    // 6. Kiểm tra quan hệ PetType - Breed
-    await PetType.findOne({
-      include: [
-        {
-          model: Breed,
-          as: "breeds",
-        },
-      ],
-    });
+  // Kiểm tra khoảng cân nặng không hợp lệ
+  const invalidWeight = ServicePrice.build({
+    ...validData,
+    minWeight: 10,
+    maxWeight: 5,
+  });
 
-    console.log("[PASS] PetType associations");
+  await assert.rejects(
+    () => invalidWeight.validate(),
+    /Maximum weight must be greater than minimum weight/
+  );
 
-    // 7. Kiểm tra quan hệ Breed - PetType - Pet
-    await Breed.findOne({
-      include: [
-        {
-          model: PetType,
-          as: "petType",
-        },
-        {
-          model: Pet,
-          as: "pets",
-        },
-      ],
-    });
+  console.log("[PASS] Invalid weight range rejected");
 
-    console.log("[PASS] Breed associations");
+  // Kiểm tra thời lượng không chia hết cho 15
+  const invalidDuration = ServicePrice.build({
+    ...validData,
+    duration: 40,
+  });
 
-    // 8. Kiểm tra quan hệ Pet - Customer - Breed - PetType
-    await Pet.findOne({
-      include: [
-        {
-          model: Customer,
-          as: "customer",
-        },
-        {
-          model: Breed,
-          as: "breed",
-          include: [
-            {
-              model: PetType,
-              as: "petType",
-            },
-          ],
-        },
-      ],
-    });
+  await assert.rejects(
+    () => invalidDuration.validate(),
+    /Duration must be a multiple of 15 minutes/
+  );
 
-    console.log("[PASS] Pet associations");
+  console.log("[PASS] Invalid duration rejected");
 
-    console.log("All model tests passed");
+  // Kiểm tra giá âm
+  const invalidPrice = ServicePrice.build({
+    ...validData,
+    price: -100000,
+  });
+
+  await assert.rejects(
+    () => invalidPrice.validate(),
+    (error) =>
+      error.errors?.some(
+        (item) => item.path === "price"
+      ) === true
+  );
+
+  console.log("[PASS] Negative price rejected");
+};
+
+// Kiểm tra validation của combo
+const testComboValidation = async () => {
+  console.log("\nTesting combo validations");
+
+  const invalidCombo = ComboService.build({
+    comboId: 1,
+    serviceId: 1,
+  });
+
+  await assert.rejects(
+    () => invalidCombo.validate(),
+    /A combo cannot contain itself/
+  );
+
+  console.log("[PASS] Self-referencing combo rejected");
+};
+
+// Chạy toàn bộ kiểm tra
+const runTests = async () => {
+  try {
+    console.log("Starting model tests\n");
+
+    await testDatabaseConnection();
+    await testModels();
+    await testAssociations();
+    await testServicePriceValidation();
+    await testComboValidation();
+
+    console.log("\nAll model tests passed");
   } catch (error) {
-    console.error("[FAIL] Model test failed");
+    console.error("\n[FAIL] Model test failed");
     console.error(error);
 
     process.exitCode = 1;
@@ -138,4 +168,4 @@ const testModels = async () => {
   }
 };
 
-testModels();
+runTests();

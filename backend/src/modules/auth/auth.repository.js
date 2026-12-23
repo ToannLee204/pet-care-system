@@ -4,6 +4,8 @@ import {
     Employee,
 } from "../../models/index.js";
 
+import { USER_STATUSES } from "../../constants/user.constant.js";
+
 /**
  * Tạo tài khoản người dùng
  */
@@ -79,3 +81,40 @@ export function findEmployeeByUserId(userId) {
     });
 }
 
+/**
+ * Lấy tài khoản đang hoạt động kèm mật khẩu
+ */
+export function findActiveUserWithPassword(userId) {
+    return User.scope("withPassword").findOne({
+        where: {
+            id: userId,
+            status: USER_STATUSES.ACTIVE,
+        },
+        attributes: [
+            "id",
+            "passwordHash",
+        ],
+        logging: false,
+    });
+}
+
+/**
+ * Cập nhật mật khẩu tài khoản
+ */
+export async function updatePassword(userId, oldHash, newHash) {
+    const [count] = await User.update(
+        {
+            passwordHash: newHash,
+        },
+        {
+            where: {
+                id: userId,
+                status: USER_STATUSES.ACTIVE,
+                passwordHash: oldHash,
+            },
+            logging: false,
+        }
+    );
+
+    return count;
+}

@@ -60,3 +60,42 @@ export const loginSchema = z.object({
             .max(128, "Mật khẩu tối đa 128 ký tự"),
     }),
 });
+
+/**
+ * Validation đổi mật khẩu
+ */
+export const changePasswordSchema = z.object({
+    body: z.strictObject({
+        currentPassword: z.string({
+            error: "Mật khẩu hiện tại không hợp lệ",
+        })
+            .min(1, "Vui lòng nhập mật khẩu hiện tại")
+            .max(128, "Mật khẩu tối đa 128 ký tự"),
+
+        newPassword: z.string({
+            error: "Mật khẩu mới không hợp lệ",
+        })
+            .min(15, "Mật khẩu mới phải có ít nhất 15 ký tự")
+            .max(128, "Mật khẩu mới tối đa 128 ký tự"),
+
+        confirmPassword: z.string({
+            error: "Xác nhận mật khẩu không hợp lệ",
+        })
+            .min(1, "Vui lòng xác nhận mật khẩu mới")
+            .max(128, "Mật khẩu tối đa 128 ký tự"),
+    })
+        .refine(
+            (data) => data.newPassword !== data.currentPassword,
+            {
+                message: "Mật khẩu mới phải khác mật khẩu hiện tại",
+                path: ["newPassword"],
+            }
+        )
+        .refine(
+            (data) => data.newPassword === data.confirmPassword,
+            {
+                message: "Xác nhận mật khẩu không trùng khớp",
+                path: ["confirmPassword"],
+            }
+        ),
+});

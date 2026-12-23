@@ -51,3 +51,18 @@ export async function getCurrentUser(req, res) {
         data: result,
     });
 }
+
+/**
+ * Đổi mật khẩu tài khoản
+ */
+export async function changePassword(req, res) {
+    const userId = req.user.id;
+    const data = req.validated.body;
+
+    await authService.changePassword(userId, data);
+
+    return sendSuccess(res, {
+        statusCode: HTTP_STATUS.OK,
+        message: "Đổi mật khẩu thành công",
+    });
+}

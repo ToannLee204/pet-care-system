@@ -158,3 +158,61 @@ export async function getCurrentUser({
         profile,
     };
 }
+
+
+/**
+ * Đổi mật khẩu tài khoản
+ */
+export async function changePassword(
+    userId,
+    { currentPassword, newPassword }
+) {
+    // Tìm tài khoản
+    const user = await authRepository.findActiveUserWithPassword(
+        userId
+    );
+
+    if (!user) {
+        throw new AppError(
+            "Tài khoản không khả dụng",
+            HTTP_STATUS.FORBIDDEN
+        );
+    }
+
+    // Kiểm tra mật khẩu hiện tại
+    const isValid = await verifyPassword(
+        currentPassword,
+        user.passwordHash
+    );
+
+    if (!isValid) {
+        throw new AppError(
+            "Mật khẩu hiện tại không chính xác",
+            HTTP_STATUS.UNPROCESSABLE_ENTITY,
+            [
+                {
+                    field: "body.currentPassword",
+                    message: "Mật khẩu hiện tại không chính xác",
+                },
+            ]
+        );
+    }
+
+    // Băm mật khẩu mới
+    const newHash = await hashPassword(newPassword);
+
+    // Cập nhật mật khẩu
+    const count = await authRepository.updatePassword(
+        userId,
+        user.passwordHash,
+        newHash
+    );
+
+    if (count !== 1) {
+        throw new AppError(
+            "Tài khoản đã thay đổi. Vui lòng thử lại.",
+            HTTP_STATUS.CONFLICT
+        );
+    }
+}
+

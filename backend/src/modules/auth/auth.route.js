@@ -5,6 +5,7 @@ import * as authController from "./auth.controller.js";
 import {
     registerSchema,
     loginSchema,
+    changePasswordSchema,
 } from "./auth.validation.js";
 
 import { validate } from "../../middlewares/validate.middleware.js";
@@ -31,6 +32,14 @@ router.get(
     "/me",
     authenticate,
     authController.getCurrentUser
+);
+
+// Đổi mật khẩu
+router.patch(
+    "/change-password",
+    authenticate,
+    validate(changePasswordSchema),
+    authController.changePassword
 );
 
 export default router;

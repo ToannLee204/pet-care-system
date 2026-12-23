@@ -2,6 +2,7 @@ import * as userService from "./user.service.js";
 
 import { sendSuccess } from "../../utils/api-response.util.js";
 import { HTTP_STATUS } from "../../constants/http-status.constant.js";
+import { USER_STATUSES } from "../../constants/user.constant.js";
 
 // Lấy danh sách tài khoản
 export async function getUsers(req, res) {
@@ -26,6 +27,28 @@ export async function getUserById(req, res) {
     return sendSuccess(res, {
         statusCode: HTTP_STATUS.OK,
         message: "Lấy chi tiết tài khoản thành công",
+        data: result,
+    });
+}
+
+// Khóa hoặc mở khóa tài khoản
+export async function updateUserStatus(req, res) {
+    const { id } = req.validated.params;
+    const { status } = req.validated.body;
+
+    const result = await userService.changeUserStatus(
+        req.user.id,
+        id,
+        status
+    );
+
+    const message = result.status === USER_STATUSES.LOCKED
+        ? "Khóa tài khoản thành công"
+        : "Mở khóa tài khoản thành công";
+
+    return sendSuccess(res, {
+        statusCode: HTTP_STATUS.OK,
+        message,
         data: result,
     });
 }

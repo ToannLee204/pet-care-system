@@ -11,6 +11,7 @@ import { USER_ROLES } from "../../constants/user.constant.js";
 import {
     getUsersSchema,
     getUserByIdSchema,
+    updateUserStatusSchema,
 } from "./user.validation.js";
 
 const router = express.Router();
@@ -36,6 +37,14 @@ router.get(
     authorize(USER_ROLES.ADMIN),
     validate(getUserByIdSchema),
     userController.getUserById
+);
+
+// Khóa hoặc mở khóa tài khoản
+router.patch(
+    "/:id/status",
+    authorize(USER_ROLES.ADMIN),
+    validate(updateUserStatusSchema),
+    userController.updateUserStatus
 );
 
 export default router;

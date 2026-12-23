@@ -107,3 +107,26 @@ export async function findUserById(id) {
         ],
     });
 }
+
+// Tìm và khóa bản ghi tài khoản trong transaction
+export function findUserForStatusUpdate(id, transaction) {
+    return User.findByPk(id, {
+        attributes: [
+            "id",
+            "status",
+        ],
+        transaction,
+        lock: true,
+    });
+}
+
+// Cập nhật trạng thái tài khoản
+export function updateUserStatus(user, status, transaction) {
+    return user.update(
+        { status },
+        {
+            fields: ["status"],
+            transaction,
+        }
+    );
+}

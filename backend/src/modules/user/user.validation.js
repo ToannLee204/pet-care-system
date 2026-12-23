@@ -42,3 +42,14 @@ export const userIdParamsSchema = z.strictObject({
 export const getUserByIdSchema = z.object({
     params: userIdParamsSchema,
 });
+
+// Kiểm tra dữ liệu cập nhật trạng thái tài khoản
+export const updateUserStatusSchema = z.object({
+    params: userIdParamsSchema,
+
+    body: z.strictObject({
+        status: z.enum(Object.values(USER_STATUSES), {
+            error: "Trạng thái tài khoản không hợp lệ",
+        }),
+    }),
+});

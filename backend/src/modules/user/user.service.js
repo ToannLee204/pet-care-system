@@ -12,6 +12,8 @@ import {
     buildPagination,
 } from "../../utils/pagination.util.js";
 
+import { sequelize } from "../../models/index.js";
+
 // Lấy danh sách tài khoản
 export async function getUsers(query) {
     const { search, role, status } = query;
@@ -68,4 +70,44 @@ export async function getUserById(id) {
         user,
         profile,
     };
+}
+
+// Khóa hoặc mở khóa tài khoản
+export async function changeUserStatus(adminId, id, status) {
+    // Không cho phép Admin tự khóa tài khoản
+    if (adminId === id && status === USER_STATUSES.LOCKED) {
+        throw new AppError(
+            "Bạn không thể tự khóa tài khoản của mình",
+            HTTP_STATUS.FORBIDDEN
+        );
+    }
+
+    return sequelize.transaction(async (transaction) => {
+        const user = await userRepository.findUserForStatusUpdate(
+            id,
+            transaction
+        );
+
+        // Kiểm tra tài khoản tồn tại
+        if (!user) {
+            throw new AppError(
+                "Tài khoản không tồn tại",
+                HTTP_STATUS.NOT_FOUND
+            );
+        }
+
+        // Chỉ cập nhật khi trạng thái thay đổi
+        if (user.status !== status) {
+            await userRepository.updateUserStatus(
+                user,
+                status,
+                transaction
+            );
+        }
+
+        return {
+            id: user.id,
+            status: user.status,
+        };
+    });
 }

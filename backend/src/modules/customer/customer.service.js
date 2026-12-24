@@ -110,3 +110,64 @@ export async function updateCustomer(id, data) {
         return getCustomerById(id, transaction);
     });
 }
+
+// Cập nhật hồ sơ cá nhân của khách hàng đang đăng nhập
+export async function updateMyProfile(userId, data) {
+    // Kiểm tra tính hợp lệ của ID tài khoản
+    if (!Number.isInteger(userId) || userId < 1) {
+        throw new AppError(
+            "Tài khoản không hợp lệ",
+            HTTP_STATUS.UNAUTHORIZED
+        );
+    }
+
+    // Thực hiện tìm kiếm và cập nhật trong cùng một giao dịch
+    return sequelize.transaction(async (transaction) => {
+        // Tìm và khóa hồ sơ thuộc tài khoản đang đăng nhập
+        const customer = await customerRepository.findMyProfileForUpdate(
+            userId,
+            transaction
+        );
+
+        // Kiểm tra sự tồn tại của hồ sơ khách hàng
+        if (!customer) {
+            throw new AppError(
+                "Không tìm thấy hồ sơ khách hàng",
+                HTTP_STATUS.NOT_FOUND
+            );
+        }
+
+        // Chỉ lấy các trường khách hàng được phép cập nhật
+        const {
+            fullName,
+            email,
+            gender,
+            dateOfBirth,
+            address,
+        } = data;
+
+        // Cập nhật thông tin hồ sơ khách hàng
+        const updated = await customerRepository.updateCustomer(
+            customer,
+            {
+                fullName,
+                email,
+                gender,
+                dateOfBirth,
+                address,
+            },
+            transaction
+        );
+
+        // Trả về thông tin cá nhân và loại bỏ dữ liệu nội bộ
+        return {
+            id: updated.id,
+            fullName: updated.fullName,
+            phone: updated.phone,
+            email: updated.email,
+            gender: updated.gender,
+            dateOfBirth: updated.dateOfBirth,
+            address: updated.address,
+        };
+    });
+}

@@ -10,6 +10,7 @@ import {
     getCustomersSchema,
     getCustomerByIdSchema,
     updateCustomerSchema,
+    updateMyProfileSchema,
 } from "./customer.validation.js";
 
 const router = Router();
@@ -54,6 +55,14 @@ router.patch(
     authorize(USER_ROLES.ADMIN),
     validate(updateCustomerSchema),
     customerController.updateCustomer
+);
+
+// Khách hàng tự cập nhật hồ sơ cá nhân
+router.patch(
+    "/me",
+    authorize(USER_ROLES.CUSTOMER),
+    validate(updateMyProfileSchema),
+    customerController.updateMyProfile
 );
 
 export default router;

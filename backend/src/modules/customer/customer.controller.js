@@ -76,3 +76,18 @@ export async function updateCustomer(req, res) {
         data: customer,
     });
 }
+
+// Tiếp nhận yêu cầu cập nhật hồ sơ cá nhân của khách hàng đang đăng nhập
+export async function updateMyProfile(req, res) {
+    res.set("Cache-Control", "no-store");
+
+    const profile = await customerService.updateMyProfile(
+        req.user.id,
+        req.validated.body
+    );
+
+    return sendSuccess(res, {
+        message: "Cập nhật hồ sơ cá nhân thành công",
+        data: profile,
+    });
+}

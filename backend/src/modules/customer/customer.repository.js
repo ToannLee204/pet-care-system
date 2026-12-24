@@ -148,3 +148,25 @@ export function updateCustomer(customer, data, transaction) {
         transaction,
     });
 }
+
+// Tìm và khóa hồ sơ khách hàng theo ID tài khoản đang đăng nhập
+export function findMyProfileForUpdate(userId, transaction) {
+    return Customer.findOne({
+        where: {
+            userId,
+        },
+
+        attributes: [
+            "id",
+            "fullName",
+            "phone",
+            "email",
+            "gender",
+            "dateOfBirth",
+            "address",
+        ],
+
+        transaction,
+        lock: true,
+    });
+}

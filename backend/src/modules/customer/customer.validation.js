@@ -116,3 +116,12 @@ export const updateCustomerSchema = z.object({
         error: "Cần gửi ít nhất một trường để cập nhật",
     }),
 });
+
+// Kiểm tra dữ liệu khách hàng tự cập nhật hồ sơ cá nhân
+export const updateMyProfileSchema = z.object({
+    query: z.strictObject({}).optional(),
+
+    body: profileUpdateBody.refine(hasCustomerUpdates, {
+        error: "Cần gửi ít nhất một trường để cập nhật",
+    }),
+});

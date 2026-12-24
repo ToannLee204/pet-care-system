@@ -187,3 +187,7 @@ logs/
 # OS
 .DS_Store
 Thumbs.db
+
+# Uploaded images
+backend/uploads/*
+!backend/uploads/.gitkeep

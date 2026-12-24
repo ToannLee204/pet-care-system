@@ -80,3 +80,16 @@ export async function updateMyAvatar(req, res) {
         data: result,
     });
 }
+
+// Xóa ảnh đại diện cá nhân
+export async function deleteMyAvatar(req, res) {
+    const result = await userService.deleteMyAvatar(
+        req.user.id
+    );
+
+    return sendSuccess(res, {
+        statusCode: HTTP_STATUS.OK,
+        message: "Xóa ảnh đại diện thành công",
+        data: result,
+    });
+}

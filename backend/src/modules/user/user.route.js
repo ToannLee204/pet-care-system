@@ -39,6 +39,12 @@ router.patch(
     userController.updateMyAvatar
 );
 
+// Xóa ảnh đại diện cá nhân
+router.delete(
+    "/me/avatar",
+    userController.deleteMyAvatar
+);
+
 // API quản lý tài khoản dành cho Admin
 // Lấy danh sách tài khoản
 router.get(

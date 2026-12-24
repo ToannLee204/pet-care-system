@@ -243,3 +243,51 @@ export async function updateMyAvatar(userId, buffer) {
         avatar: newAvatar,
     };
 }
+
+// Xóa ảnh đại diện cá nhân
+export async function deleteMyAvatar(userId) {
+    const oldAvatar = await sequelize.transaction(async (transaction) => {
+        const user = await userRepository.findUserForUpdate(
+            userId,
+            transaction
+        );
+
+        // Kiểm tra tài khoản tồn tại
+        if (!user) {
+            throw new AppError(
+                "Tài khoản không tồn tại",
+                HTTP_STATUS.UNAUTHORIZED
+            );
+        }
+
+        // Kiểm tra trạng thái tài khoản
+        if (user.status !== USER_STATUSES.ACTIVE) {
+            throw new AppError(
+                "Tài khoản đã bị khóa",
+                HTTP_STATUS.FORBIDDEN
+            );
+        }
+
+        // Lưu lại đường dẫn ảnh cũ
+        const previous = user.avatar;
+
+        // Cập nhật avatar về NULL
+        if (previous) {
+            await userRepository.updateAvatar(
+                user,
+                null,
+                transaction
+            );
+        }
+
+        return previous;
+    });
+
+    // Xóa file ảnh sau khi transaction thành công
+    await cleanupAvatar(oldAvatar);
+
+    return {
+        id: userId,
+        avatar: null,
+    };
+}

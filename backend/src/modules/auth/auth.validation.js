@@ -1,5 +1,5 @@
 import { z } from "zod";
-
+import { phoneSchema } from "../../validations/phone.validation.js";
 /**
  * Validation đăng ký tài khoản
  */
@@ -20,17 +20,7 @@ export const registerSchema = z.object({
             .email("Email không đúng định dạng")
             .max(255, "Email tối đa 255 ký tự"),
 
-        phone: z.string({
-            error: "Số điện thoại không hợp lệ",
-        })
-            .trim()
-            .transform((value) =>
-                value.replace(/[ .-]/g, "").replace(/^\+84/, "0")
-            )
-            .refine(
-                (value) => /^0[1-9]\d{8,9}$/.test(value),
-                "Số điện thoại không đúng định dạng"
-            ),
+        phone: phoneSchema,
 
         password: z.string({
             error: "Mật khẩu không hợp lệ",

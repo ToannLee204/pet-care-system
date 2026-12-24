@@ -60,3 +60,23 @@ export const getCustomersSchema = z.object({
             .optional(),
     }).strict(),
 });
+
+// Kiểm tra ID hồ sơ khách hàng theo giới hạn INT UNSIGNED của MySQL
+export const customerIdParamsSchema = z.strictObject({
+    id: z.string()
+        .regex(
+            /^[1-9]\d{0,9}$/,
+            "ID khách hàng phải là số nguyên dương, không có số 0 ở đầu"
+        )
+        .transform(Number)
+        .pipe(
+            z.number()
+                .int()
+                .max(4294967295, "ID khách hàng vượt quá giới hạn")
+        ),
+});
+
+// Kiểm tra tham số đầu vào khi lấy chi tiết khách hàng
+export const getCustomerByIdSchema = z.object({
+    params: customerIdParamsSchema,
+});

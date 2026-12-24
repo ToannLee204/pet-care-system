@@ -45,3 +45,17 @@ export async function getCustomers(req, res) {
         pagination: result.pagination,
     });
 }
+
+// Tiếp nhận yêu cầu xem chi tiết hồ sơ khách hàng theo ID
+export async function getCustomerById(req, res) {
+    res.set("Cache-Control", "no-store");
+
+    const customer = await customerService.getCustomerById(
+        req.validated.params.id
+    );
+
+    return sendSuccess(res, {
+        message: "Lấy chi tiết khách hàng thành công",
+        data: customer,
+    });
+}

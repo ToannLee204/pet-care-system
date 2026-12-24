@@ -1,4 +1,4 @@
-import { Customer } from "../../models/index.js";
+import { Customer, User } from "../../models/index.js";
 import { Op } from "sequelize";
 
 // Tìm khách hàng theo số điện thoại
@@ -78,5 +78,38 @@ export function findCustomers({
         limit,
         offset,
         raw: true,
+    });
+}
+
+// Lấy chi tiết hồ sơ khách hàng và thông tin tài khoản liên kết nếu có
+export function findCustomerById(id) {
+    return Customer.findByPk(id, {
+        attributes: [
+            "id",
+            "userId",
+            "fullName",
+            "phone",
+            "email",
+            "gender",
+            "dateOfBirth",
+            "address",
+            "note",
+            "createdAt",
+            "updatedAt",
+        ],
+        include: [
+            {
+                model: User,
+                as: "user",
+                required: false,
+                attributes: [
+                    "id",
+                    "email",
+                    "displayName",
+                    "avatar",
+                    "status",
+                ],
+            },
+        ],
     });
 }

@@ -64,3 +64,17 @@ export async function getCustomers(query) {
         pagination: buildPagination(query, count),
     };
 }
+
+// Lấy chi tiết khách hàng và kiểm tra sự tồn tại của hồ sơ
+export async function getCustomerById(id) {
+    const customer = await customerRepository.findCustomerById(id);
+
+    if (!customer) {
+        throw new AppError(
+            "Không tìm thấy khách hàng",
+            HTTP_STATUS.NOT_FOUND
+        );
+    }
+
+    return customer.get({ plain: true });
+}

@@ -7,6 +7,7 @@ import * as customerController from "./customer.controller.js";
 import {
     lookupCustomerSchema,
     createCustomerSchema,
+    getCustomersSchema,
 } from "./customer.validation.js";
 
 const router = Router();
@@ -27,6 +28,14 @@ router.post(
     authorize(USER_ROLES.ADMIN, USER_ROLES.STAFF),
     validate(createCustomerSchema),
     customerController.createCustomer
+);
+
+// Chỉ Admin được xem danh sách, tìm kiếm và phân trang khách hàng
+router.get(
+    "/",
+    authorize(USER_ROLES.ADMIN),
+    validate(getCustomersSchema),
+    customerController.getCustomers
 );
 
 export default router;

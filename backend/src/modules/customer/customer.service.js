@@ -1,7 +1,12 @@
 import { HTTP_STATUS } from "../../constants/http-status.constant.js";
 import { AppError } from "../../errors/app.error.js";
 import * as customerRepository from "./customer.repository.js";
+import {
+    getPaginationOptions,
+    buildPagination,
+} from "../../utils/pagination.util.js";
 
+import { phoneSchema } from "../../validations/phone.validation.js";
 
 // Tìm kiếm khách hàng theo số điện thoại
 export async function lookupCustomer(phone) {
@@ -38,5 +43,24 @@ export async function createCustomer(data) {
         fullName: customer.fullName,
         phone: customer.phone,
         email: customer.email,
+    };
+}
+
+// Xử lý từ khóa tìm kiếm và xây dựng thông tin phân trang khách hàng
+export async function getCustomers(query) {
+    const { search } = query;
+
+    // Chuẩn hóa từ khóa nếu người dùng nhập đầy đủ số điện thoại
+    const phone = phoneSchema.safeParse(search);
+
+    const { rows, count } = await customerRepository.findCustomers({
+        ...getPaginationOptions(query),
+        search,
+        phoneSearch: phone.success ? phone.data : search,
+    });
+
+    return {
+        data: rows,
+        pagination: buildPagination(query, count),
     };
 }

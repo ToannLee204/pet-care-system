@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { phoneSchema } from "../../validations/phone.validation.js";
+import { paginationQuerySchema } from "../../validations/pagination.validation.js";
 
 //
 export const lookupCustomerSchema = z.object({
@@ -48,4 +49,14 @@ export const createCustomerSchema = z.object({
             .max(500)
             .nullish(),
     }),
+});
+
+// Kiểm tra phân trang và từ khóa tìm kiếm của danh sách khách hàng
+export const getCustomersSchema = z.object({
+    query: paginationQuerySchema.extend({
+        search: z.string()
+            .trim()
+            .max(255)
+            .optional(),
+    }).strict(),
 });

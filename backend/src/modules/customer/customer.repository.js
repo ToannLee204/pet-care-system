@@ -1,4 +1,5 @@
 import { Customer } from "../../models/index.js";
+import { Op } from "sequelize";
 
 // Tìm khách hàng theo số điện thoại
 export function findCustomerByPhone(phone) {
@@ -26,5 +27,56 @@ export function createCustomer({
         gender: gender ?? null,
         dateOfBirth: dateOfBirth ?? null,
         address: address ?? null,
+    });
+}
+
+// Xử lý ký tự đặc biệt và tạo mẫu tìm kiếm gần đúng bằng LIKE
+function containsPattern(value) {
+    return "%" + value.replace(/[\\%_]/g, "\\$&") + "%";
+}
+
+// Tìm kiếm, phân trang và đếm tổng số khách hàng phù hợp
+export function findCustomers({
+    search,
+    phoneSearch = search,
+    limit,
+    offset,
+}) {
+    const where = {};
+
+    if (search) {
+        const pattern = containsPattern(search);
+
+        where[Op.or] = [
+            {
+                fullName: {
+                    [Op.like]: pattern,
+                },
+            },
+            {
+                phone: {
+                    [Op.like]: containsPattern(phoneSearch),
+                },
+            },
+            {
+                email: {
+                    [Op.like]: pattern,
+                },
+            },
+        ];
+    }
+
+    return Customer.findAndCountAll({
+        where,
+        attributes: [
+            "id",
+            "fullName",
+            "phone",
+            "email",
+        ],
+        order: [["id", "DESC"]],
+        limit,
+        offset,
+        raw: true,
     });
 }

@@ -30,3 +30,18 @@ export async function createCustomer(req, res) {
         data: customer,
     });
 }
+
+// Tiếp nhận yêu cầu lấy danh sách khách hàng và trả về thông tin phân trang
+export async function getCustomers(req, res) {
+    res.set("Cache-Control", "no-store");
+
+    const result = await customerService.getCustomers(
+        req.validated.query
+    );
+
+    return sendSuccess(res, {
+        message: "Lấy danh sách khách hàng thành công",
+        data: result.data,
+        pagination: result.pagination,
+    });
+}

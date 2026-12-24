@@ -14,6 +14,11 @@ import {
 
 import { sequelize } from "../../models/index.js";
 
+import {
+    saveImage,
+    deleteImage,
+} from "../../utils/image.util.js";
+
 // Lấy danh sách tài khoản
 export async function getUsers(query) {
     const { search, role, status } = query;
@@ -150,4 +155,91 @@ export async function updateMe(userId, { displayName }) {
             displayName: user.displayName,
         };
     });
+}
+
+// Dọn dẹp ảnh đại diện không còn sử dụng
+async function cleanupAvatar(avatar) {
+    if (!avatar) {
+        return;
+    }
+
+    try {
+        await deleteImage("avatars", avatar);
+    } catch (error) {
+        console.warn(
+            "Không thể xóa ảnh đại diện",
+            avatar,
+            error.code
+        );
+    }
+}
+
+// Cập nhật ảnh đại diện cá nhân
+export async function updateMyAvatar(userId, buffer) {
+    // Lưu ảnh mới
+    const newAvatar = await saveImage("avatars", buffer);
+
+    let oldAvatar;
+    let updateFinished = false;
+
+    try {
+        oldAvatar = await sequelize.transaction(async (transaction) => {
+            const user = await userRepository.findUserForUpdate(
+                userId,
+                transaction
+            );
+
+            // Kiểm tra tài khoản tồn tại
+            if (!user) {
+                throw new AppError(
+                    "Tài khoản không tồn tại",
+                    HTTP_STATUS.UNAUTHORIZED
+                );
+            }
+
+            // Kiểm tra trạng thái tài khoản
+            if (user.status !== USER_STATUSES.ACTIVE) {
+                throw new AppError(
+                    "Tài khoản đã bị khóa",
+                    HTTP_STATUS.FORBIDDEN
+                );
+            }
+
+            // Lưu lại đường dẫn ảnh cũ
+            const previous = user.avatar;
+
+            // Cập nhật đường dẫn ảnh mới
+            await userRepository.updateAvatar(
+                user,
+                newAvatar,
+                transaction
+            );
+
+            updateFinished = true;
+
+            return previous;
+        });
+    } catch (error) {
+        // Xóa ảnh mới nếu chưa cập nhật thành công
+        if (!updateFinished) {
+            await cleanupAvatar(newAvatar);
+        } else {
+            // Giữ ảnh nếu chưa xác định được kết quả commit
+            console.warn(
+                "Cần kiểm tra kết quả commit ảnh đại diện",
+                userId,
+                newAvatar
+            );
+        }
+
+        throw error;
+    }
+
+    // Xóa ảnh cũ sau khi transaction thành công
+    await cleanupAvatar(oldAvatar);
+
+    return {
+        id: userId,
+        avatar: newAvatar,
+    };
 }

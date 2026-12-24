@@ -15,6 +15,10 @@ import {
     updateMeSchema,
 } from "./user.validation.js";
 
+import {
+    uploadSingleImage,
+} from "../../middlewares/upload.middleware.js";
+
 const router = express.Router();
 
 // Yêu cầu đăng nhập đối với toàn bộ API của module User
@@ -26,6 +30,13 @@ router.patch(
     "/me",
     validate(updateMeSchema),
     userController.updateMe
+);
+
+// Cập nhật ảnh đại diện cá nhân
+router.patch(
+    "/me/avatar",
+    uploadSingleImage("avatar"),
+    userController.updateMyAvatar
 );
 
 // API quản lý tài khoản dành cho Admin

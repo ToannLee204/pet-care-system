@@ -138,6 +138,7 @@ export function findUserForUpdate(id, transaction) {
             "id",
             "status",
             "displayName",
+            "avatar",
         ],
         transaction,
         lock: true,
@@ -150,6 +151,17 @@ export function updateDisplayName(user, displayName, transaction) {
         { displayName },
         {
             fields: ["displayName"],
+            transaction,
+        }
+    );
+}
+
+// Cập nhật ảnh đại diện
+export function updateAvatar(user, avatar, transaction) {
+    return user.update(
+        { avatar },
+        {
+            fields: ["avatar"],
             transaction,
         }
     );

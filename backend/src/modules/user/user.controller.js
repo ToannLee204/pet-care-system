@@ -66,3 +66,17 @@ export async function updateMe(req, res) {
         data: result,
     });
 }
+
+// Cập nhật ảnh đại diện cá nhân
+export async function updateMyAvatar(req, res) {
+    const result = await userService.updateMyAvatar(
+        req.user.id,
+        req.file.buffer
+    );
+
+    return sendSuccess(res, {
+        statusCode: HTTP_STATUS.OK,
+        message: "Cập nhật ảnh đại diện thành công",
+        data: result,
+    });
+}

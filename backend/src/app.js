@@ -7,10 +7,25 @@ import routes from "./routes/index.js";
 import { errorHandler } from "./middlewares/error.middleware.js";
 import { notFoundHandler } from "./middlewares/not-found.middleware.js";
 
+import { fileURLToPath } from "node:url";
+
 const app = express();
 
 // Cấu hình CORS
 app.use(cors(corsOptions));
+
+// Cấu hình truy cập ảnh đại diện
+const avatarDirectory = fileURLToPath(
+    new URL("../uploads/avatars/", import.meta.url)
+);
+
+app.use(
+    "/uploads/avatars",
+    express.static(avatarDirectory, {
+        index: false,
+        dotfiles: "ignore",
+    })
+);
 
 // Đọc dữ liệu JSON
 app.use(express.json({ limit: "10mb" }));

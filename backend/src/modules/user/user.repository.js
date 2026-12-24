@@ -130,3 +130,27 @@ export function updateUserStatus(user, status, transaction) {
         }
     );
 }
+
+// Tìm và khóa bản ghi tài khoản để cập nhật
+export function findUserForUpdate(id, transaction) {
+    return User.findByPk(id, {
+        attributes: [
+            "id",
+            "status",
+            "displayName",
+        ],
+        transaction,
+        lock: true,
+    });
+}
+
+// Cập nhật tên hiển thị của tài khoản
+export function updateDisplayName(user, displayName, transaction) {
+    return user.update(
+        { displayName },
+        {
+            fields: ["displayName"],
+            transaction,
+        }
+    );
+}

@@ -52,3 +52,17 @@ export async function updateUserStatus(req, res) {
         data: result,
     });
 }
+
+// Cập nhật thông tin tài khoản cá nhân
+export async function updateMe(req, res) {
+    const result = await userService.updateMe(
+        req.user.id,
+        req.validated.body
+    );
+
+    return sendSuccess(res, {
+        statusCode: HTTP_STATUS.OK,
+        message: "Cập nhật thông tin tài khoản thành công",
+        data: result,
+    });
+}

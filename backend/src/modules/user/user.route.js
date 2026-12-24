@@ -12,6 +12,7 @@ import {
     getUsersSchema,
     getUserByIdSchema,
     updateUserStatusSchema,
+    updateMeSchema,
 } from "./user.validation.js";
 
 const router = express.Router();
@@ -20,7 +21,12 @@ const router = express.Router();
 router.use(authenticate);
 
 // API quản lý thông tin cá nhân
-
+// Cập nhật thông tin tài khoản cá nhân
+router.patch(
+    "/me",
+    validate(updateMeSchema),
+    userController.updateMe
+);
 
 // API quản lý tài khoản dành cho Admin
 // Lấy danh sách tài khoản
@@ -46,5 +52,7 @@ router.patch(
     validate(updateUserStatusSchema),
     userController.updateUserStatus
 );
+
+
 
 export default router;

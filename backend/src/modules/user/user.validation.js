@@ -53,3 +53,15 @@ export const updateUserStatusSchema = z.object({
         }),
     }),
 });
+
+// Kiểm tra dữ liệu cập nhật tài khoản cá nhân
+export const updateMeSchema = z.object({
+    body: z.strictObject({
+        displayName: z.string({
+            error: "Tên hiển thị không hợp lệ",
+        })
+            .trim()
+            .min(1, "Tên hiển thị không được để trống")
+            .max(100, "Tên hiển thị không được vượt quá 100 ký tự"),
+    }),
+});

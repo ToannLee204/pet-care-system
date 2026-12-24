@@ -9,6 +9,7 @@ import {
     createCustomerSchema,
     getCustomersSchema,
     getCustomerByIdSchema,
+    updateCustomerSchema,
 } from "./customer.validation.js";
 
 const router = Router();
@@ -45,6 +46,14 @@ router.get(
     authorize(USER_ROLES.ADMIN),
     validate(getCustomerByIdSchema),
     customerController.getCustomerById
+);
+
+// Chỉ Admin được cập nhật thông tin và ghi chú nội bộ của khách hàng
+router.patch(
+    "/:id",
+    authorize(USER_ROLES.ADMIN),
+    validate(updateCustomerSchema),
+    customerController.updateCustomer
 );
 
 export default router;

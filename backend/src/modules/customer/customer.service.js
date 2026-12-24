@@ -5,7 +5,7 @@ import {
     getPaginationOptions,
     buildPagination,
 } from "../../utils/pagination.util.js";
-
+import { sequelize } from "../../models/index.js";
 import { phoneSchema } from "../../validations/phone.validation.js";
 
 // Tìm kiếm khách hàng theo số điện thoại
@@ -66,8 +66,11 @@ export async function getCustomers(query) {
 }
 
 // Lấy chi tiết khách hàng và kiểm tra sự tồn tại của hồ sơ
-export async function getCustomerById(id) {
-    const customer = await customerRepository.findCustomerById(id);
+export async function getCustomerById(id, transaction) {
+    const customer = await customerRepository.findCustomerById(
+        id,
+        transaction
+    );
 
     if (!customer) {
         throw new AppError(
@@ -77,4 +80,33 @@ export async function getCustomerById(id) {
     }
 
     return customer.get({ plain: true });
+}
+
+// Cập nhật hồ sơ khách hàng và lấy lại thông tin chi tiết trong cùng giao dịch
+export async function updateCustomer(id, data) {
+    return sequelize.transaction(async (transaction) => {
+        // Tìm và khóa hồ sơ khách hàng cần cập nhật
+        const customer = await customerRepository.findCustomerForUpdate(
+            id,
+            transaction
+        );
+
+        // Kiểm tra khách hàng có tồn tại hay không
+        if (!customer) {
+            throw new AppError(
+                "Không tìm thấy khách hàng",
+                HTTP_STATUS.NOT_FOUND
+            );
+        }
+
+        // Cập nhật các trường thông tin được phép
+        await customerRepository.updateCustomer(
+            customer,
+            data,
+            transaction
+        );
+
+        // Lấy lại thông tin chi tiết sau khi cập nhật
+        return getCustomerById(id, transaction);
+    });
 }

@@ -81,9 +81,11 @@ export function findCustomers({
     });
 }
 
-// Lấy chi tiết hồ sơ khách hàng và thông tin tài khoản liên kết nếu có
-export function findCustomerById(id) {
+// Lấy chi tiết hồ sơ khách hàng và tài khoản liên kết trong hoặc ngoài giao dịch
+export function findCustomerById(id, transaction) {
     return Customer.findByPk(id, {
+        transaction,
+
         attributes: [
             "id",
             "userId",
@@ -97,6 +99,7 @@ export function findCustomerById(id) {
             "createdAt",
             "updatedAt",
         ],
+
         include: [
             {
                 model: User,
@@ -111,5 +114,37 @@ export function findCustomerById(id) {
                 ],
             },
         ],
+    });
+}
+
+// Tìm và khóa bản ghi khách hàng trong quá trình cập nhật
+export function findCustomerForUpdate(id, transaction) {
+    return Customer.findByPk(id, {
+        transaction,
+        lock: true,
+    });
+}
+
+// Cập nhật các trường được phép và giữ nguyên những trường không được gửi lên
+export function updateCustomer(customer, data, transaction) {
+    const changes = {};
+
+    const fields = [
+        "fullName",
+        "email",
+        "gender",
+        "dateOfBirth",
+        "address",
+        "note",
+    ];
+
+    for (const field of fields) {
+        if (data[field] !== undefined) {
+            changes[field] = data[field];
+        }
+    }
+
+    return customer.update(changes, {
+        transaction,
     });
 }

@@ -59,3 +59,20 @@ export async function getCustomerById(req, res) {
         data: customer,
     });
 }
+
+// Tiếp nhận yêu cầu cập nhật hồ sơ khách hàng theo ID từ Admin
+export async function updateCustomer(req, res) {
+    res.set("Cache-Control", "no-store");
+
+    const { params, body } = req.validated;
+
+    const customer = await customerService.updateCustomer(
+        params.id,
+        body
+    );
+
+    return sendSuccess(res, {
+        message: "Cập nhật hồ sơ khách hàng thành công",
+        data: customer,
+    });
+}

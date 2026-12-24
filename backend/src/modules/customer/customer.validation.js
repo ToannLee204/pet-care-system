@@ -80,3 +80,39 @@ export const customerIdParamsSchema = z.strictObject({
 export const getCustomerByIdSchema = z.object({
     params: customerIdParamsSchema,
 });
+
+// Sử dụng lại các quy tắc kiểm tra thông tin khi tạo hồ sơ khách hàng
+const profileUpdateBody = createCustomerSchema.shape.body.pick({
+    fullName: true,
+    email: true,
+    gender: true,
+    dateOfBirth: true,
+    address: true,
+}).partial();
+
+// Kiểm tra yêu cầu cập nhật có ít nhất một trường dữ liệu
+function hasCustomerUpdates(body) {
+    return Object.keys(body).length > 0;
+}
+
+// Kiểm tra dung lượng ghi chú theo giới hạn của kiểu TEXT trong MySQL
+function fitsNoteColumn(value) {
+    return Buffer.byteLength(value, "utf8") <= 65535;
+}
+
+// Kiểm tra ID và dữ liệu cập nhật hồ sơ khách hàng dành cho Admin
+export const updateCustomerSchema = z.object({
+    params: customerIdParamsSchema,
+
+    body: profileUpdateBody.extend({
+        note: z.string()
+            .trim()
+            .min(1)
+            .refine(fitsNoteColumn, {
+                error: "Ghi chú vượt quá 65.535 byte",
+            })
+            .nullish(),
+    }).refine(hasCustomerUpdates, {
+        error: "Cần gửi ít nhất một trường để cập nhật",
+    }),
+});

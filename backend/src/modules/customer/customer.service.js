@@ -16,3 +16,27 @@ export async function lookupCustomer(phone) {
 
     return customer;
 }
+
+// Kiểm tra trùng số điện thoại và tạo hồ sơ khách hàng mới
+export async function createCustomer(data) {
+    const existing = await customerRepository.findCustomerByPhone(
+        data.phone
+    );
+
+    if (existing) {
+        throw new AppError(
+            "Số điện thoại đã được sử dụng",
+            HTTP_STATUS.CONFLICT
+        );
+    }
+
+    // Ràng buộc UNIQUE tiếp tục bảo vệ khi có yêu cầu đồng thời
+    const customer = await customerRepository.createCustomer(data);
+
+    return {
+        id: customer.id,
+        fullName: customer.fullName,
+        phone: customer.phone,
+        email: customer.email,
+    };
+}

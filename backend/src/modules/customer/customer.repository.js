@@ -8,3 +8,23 @@ export function findCustomerByPhone(phone) {
         raw: true,
     });
 }
+
+// Tạo hồ sơ khách hàng chưa liên kết với tài khoản đăng nhập
+export function createCustomer({
+    fullName,
+    phone,
+    email,
+    gender,
+    dateOfBirth,
+    address,
+}) {
+    return Customer.create({
+        userId: null,
+        fullName,
+        phone,
+        email: email ?? null,
+        gender: gender ?? null,
+        dateOfBirth: dateOfBirth ?? null,
+        address: address ?? null,
+    });
+}

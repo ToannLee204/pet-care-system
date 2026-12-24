@@ -1,5 +1,6 @@
 import { sendSuccess } from "../../utils/api-response.util.js";
 import * as customerService from "./customer.service.js";
+import { HTTP_STATUS } from "../../constants/http-status.constant.js";
 
 //
 export async function lookupCustomer(req, res) {
@@ -11,6 +12,21 @@ export async function lookupCustomer(req, res) {
 
     return sendSuccess(res, {
         message: "Tra cứu khách hàng thành công",
+        data: customer,
+    });
+}
+
+// Tiếp nhận yêu cầu tạo hồ sơ khách hàng và trả về HTTP 201
+export async function createCustomer(req, res) {
+    res.set("Cache-Control", "no-store");
+
+    const customer = await customerService.createCustomer(
+        req.validated.body
+    );
+
+    return sendSuccess(res, {
+        statusCode: HTTP_STATUS.CREATED,
+        message: "Tạo hồ sơ khách hàng thành công",
         data: customer,
     });
 }

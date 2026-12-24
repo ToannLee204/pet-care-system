@@ -4,7 +4,10 @@ import { authenticate } from "../../middlewares/auth.middleware.js";
 import { authorize } from "../../middlewares/authorize.middleware.js";
 import { validate } from "../../middlewares/validate.middleware.js";
 import * as customerController from "./customer.controller.js";
-import { lookupCustomerSchema } from "./customer.validation.js";
+import {
+    lookupCustomerSchema,
+    createCustomerSchema,
+} from "./customer.validation.js";
 
 const router = Router();
 
@@ -16,6 +19,14 @@ router.get(
     authorize(USER_ROLES.ADMIN, USER_ROLES.STAFF),
     validate(lookupCustomerSchema),
     customerController.lookupCustomer
+);
+
+// Tạo hồ sơ khách hàng tại quầy hoặc qua điện thoại
+router.post(
+    "/",
+    authorize(USER_ROLES.ADMIN, USER_ROLES.STAFF),
+    validate(createCustomerSchema),
+    customerController.createCustomer
 );
 
 export default router;

@@ -17,6 +17,15 @@ import {
 
 import * as repository from "./employee.repository.js";
 
+import {
+    getPaginationOptions,
+    buildPagination,
+} from "../../utils/pagination.util.js";
+
+import {
+    phoneSchema,
+} from "../../validations/phone.validation.js";
+
 // Tạo tài khoản STAFF và hồ sơ nhân viên tương ứng
 export async function createEmployee(input) {
     const {
@@ -98,4 +107,34 @@ export async function createEmployee(input) {
             role: user.role,
         };
     });
+}
+
+// Lấy danh sách nhân viên theo điều kiện tìm kiếm và phân trang
+export async function getEmployees(query) {
+    const { search, status } = query;
+
+    let phoneSearch = search;
+
+    // Chuẩn hóa từ khóa nếu người dùng nhập số điện thoại đầy đủ
+    if (search) {
+        const result = await phoneSchema.safeParseAsync(search);
+
+        if (result.success) {
+            phoneSearch = result.data;
+        }
+    }
+
+    // Truy vấn danh sách nhân viên và tổng số bản ghi
+    const { rows, count } = await repository.findEmployees({
+        search,
+        phoneSearch,
+        status,
+        ...getPaginationOptions(query),
+    });
+
+    // Trả về dữ liệu và thông tin phân trang
+    return {
+        data: rows,
+        pagination: buildPagination(query, count),
+    };
 }

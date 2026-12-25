@@ -8,10 +8,12 @@ import { USER_ROLES } from "../../constants/user.constant.js";
 
 import {
     createEmployeeSchema,
+    getEmployeesSchema,
 } from "./employee.validation.js";
 
 import {
     createEmployee,
+    getEmployees,
 } from "./employee.controller.js";
 
 const router = Router();
@@ -27,6 +29,13 @@ router.post(
     "/",
     validate(createEmployeeSchema),
     createEmployee
+);
+
+// Lấy danh sách, tìm kiếm, lọc và phân trang nhân viên
+router.get(
+    "/",
+    validate(getEmployeesSchema),
+    getEmployees
 );
 
 export default router;

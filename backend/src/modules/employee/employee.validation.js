@@ -2,6 +2,14 @@ import { z } from "zod";
 
 import { phoneSchema } from "../../validations/phone.validation.js";
 
+import {
+    paginationQuerySchema,
+} from "../../validations/pagination.validation.js";
+
+import {
+    EMPLOYEE_STATUSES,
+} from "../../constants/employee.constant.js";
+
 // Lấy ngày hiện tại theo múi giờ Việt Nam
 function todayInVietnam() {
     return new Intl.DateTimeFormat("sv-SE", {
@@ -95,4 +103,22 @@ export const createEmployeeSchema = z.object({
     }),
 
     query: z.strictObject({}),
+});
+
+// Kiểm tra các tham số tìm kiếm, lọc và phân trang nhân viên
+export const getEmployeesSchema = z.object({
+    query: paginationQuerySchema.extend({
+        search: z
+            .string()
+            .trim()
+            .max(255, "Từ khóa tìm kiếm không được vượt quá 255 ký tự")
+            .optional(),
+
+        status: z
+            .enum([
+                EMPLOYEE_STATUSES.ACTIVE,
+                EMPLOYEE_STATUSES.INACTIVE,
+            ])
+            .optional(),
+    }).strict(),
 });

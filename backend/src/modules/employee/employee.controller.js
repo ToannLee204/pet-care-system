@@ -18,3 +18,18 @@ export async function createEmployee(req, res) {
         data,
     });
 }
+
+// Tiếp nhận yêu cầu lấy danh sách nhân viên
+export async function getEmployees(req, res) {
+    const result = await employeeService.getEmployees(
+        req.validated.query
+    );
+
+    res.set("Cache-Control", "no-store");
+
+    return sendSuccess(res, {
+        message: "Lấy danh sách nhân viên thành công",
+        data: result.data,
+        pagination: result.pagination,
+    });
+}

@@ -1,0 +1,101 @@
+import { sequelize } from "../../models/index.js";
+
+import { hashPassword } from "../../utils/password.util.js";
+
+import { AppError } from "../../errors/app.error.js";
+
+import { HTTP_STATUS } from "../../constants/http-status.constant.js";
+
+import {
+    USER_ROLES,
+    USER_STATUSES,
+} from "../../constants/user.constant.js";
+
+import {
+    EMPLOYEE_STATUSES,
+} from "../../constants/employee.constant.js";
+
+import * as repository from "./employee.repository.js";
+
+// Tạo tài khoản STAFF và hồ sơ nhân viên tương ứng
+export async function createEmployee(input) {
+    const {
+        email,
+        password,
+        employeeCode,
+        fullName,
+        phone,
+    } = input;
+
+    // Kiểm tra email đăng nhập đã tồn tại hay chưa
+    if (await repository.findUserByEmail(email)) {
+        throw new AppError(
+            "Email đã được sử dụng",
+            HTTP_STATUS.CONFLICT
+        );
+    }
+
+    // Kiểm tra mã nhân viên đã tồn tại hay chưa
+    if (await repository.findExistingEmployee({ employeeCode })) {
+        throw new AppError(
+            "Mã nhân viên đã tồn tại",
+            HTTP_STATUS.CONFLICT
+        );
+    }
+
+    // Kiểm tra số điện thoại nhân viên đã tồn tại hay chưa
+    if (await repository.findExistingEmployee({ phone })) {
+        throw new AppError(
+            "Số điện thoại nhân viên đã tồn tại",
+            HTTP_STATUS.CONFLICT
+        );
+    }
+
+    // Băm mật khẩu trước khi bắt đầu giao dịch
+    const passwordHash = await hashPassword(password);
+
+    // Thực hiện giao dịch tạo tài khoản và hồ sơ nhân viên
+    return sequelize.transaction(async (transaction) => {
+        // Tạo tài khoản đăng nhập với vai trò STAFF
+        const user = await repository.createStaffUser(
+            {
+                email,
+                passwordHash,
+                displayName: fullName,
+                role: USER_ROLES.STAFF,
+                status: USER_STATUSES.ACTIVE,
+            },
+            transaction
+        );
+
+        // Tạo hồ sơ nhân viên liên kết với tài khoản vừa tạo
+        const employee = await repository.createEmployee(
+            {
+                userId: user.id,
+                employeeCode,
+                fullName,
+                phone,
+                hireDate: input.hireDate,
+                gender: input.gender ?? null,
+                dateOfBirth: input.dateOfBirth ?? null,
+                address: input.address ?? null,
+                description: input.description ?? null,
+                status: EMPLOYEE_STATUSES.ACTIVE,
+            },
+            transaction
+        );
+
+        // Chỉ trả về những thông tin cần thiết
+        return {
+            id: employee.id,
+            userId: user.id,
+            employeeCode: employee.employeeCode,
+            fullName: employee.fullName,
+            phone: employee.phone,
+            hireDate: employee.hireDate,
+            status: employee.status,
+            email: user.email,
+            role: user.role,
+        };
+    });
+}

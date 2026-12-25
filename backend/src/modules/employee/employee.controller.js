@@ -1,0 +1,20 @@
+import { HTTP_STATUS } from "../../constants/http-status.constant.js";
+
+import { sendSuccess } from "../../utils/api-response.util.js";
+
+import * as employeeService from "./employee.service.js";
+
+// Tiếp nhận yêu cầu tạo nhân viên mới
+export async function createEmployee(req, res) {
+    const data = await employeeService.createEmployee(
+        req.validated.body
+    );
+
+    res.set("Cache-Control", "no-store");
+
+    return sendSuccess(res, {
+        statusCode: HTTP_STATUS.CREATED,
+        message: "Tạo nhân viên thành công",
+        data,
+    });
+}

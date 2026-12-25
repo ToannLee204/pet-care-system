@@ -182,3 +182,17 @@ export const updateEmployeeSchema = z.object({
         "Cần gửi ít nhất một trường để cập nhật"
     ),
 });
+
+// Kiểm tra dữ liệu thay đổi trạng thái làm việc của nhân viên
+export const changeEmployeeStatusSchema = z.object({
+    params: employeeIdParamsSchema,
+
+    query: z.strictObject({}),
+
+    body: z.strictObject({
+        status: z.enum([
+            EMPLOYEE_STATUSES.ACTIVE,
+            EMPLOYEE_STATUSES.INACTIVE,
+        ]),
+    }),
+});

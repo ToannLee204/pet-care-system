@@ -1,4 +1,10 @@
-import { User, Employee } from "../../models/index.js";
+import {
+    User,
+    Employee,
+    Appointment,
+    EmployeeSchedule,
+    Shift,
+} from "../../models/index.js";
 
 import { Op } from "sequelize";
 
@@ -206,4 +212,117 @@ export function updateEmployee(
         fields,
         transaction,
     });
+}
+
+// Tìm lịch hẹn chưa hoàn tất mà nhân viên đang trực tiếp phụ trách
+export function findOpenAppointment(employeeId, transaction) {
+    return Appointment.findOne({
+        where: {
+            employeeId,
+
+            status: {
+                [Op.in]: [
+                    "PENDING",
+                    "CONFIRMED",
+                    "CHECKED_IN",
+                    "IN_PROGRESS",
+                    "READY_FOR_PICKUP",
+                ],
+            },
+        },
+
+        attributes: [
+            "id",
+            "appointmentCode",
+            "status",
+        ],
+
+        transaction,
+        lock: true,
+    });
+}
+
+// Kiểm tra ca làm việc trong tương lai hoặc ca hôm nay chưa kết thúc
+export async function findUnfinishedSchedule(
+    employeeId,
+    today,
+    time,
+    transaction
+) {
+    const options = {
+        attributes: [
+            "id",
+            "workDate",
+        ],
+
+        transaction,
+        lock: true,
+    };
+
+    // Kiểm tra nhân viên có ca làm việc trong tương lai hay không
+    const future = await EmployeeSchedule.findOne({
+        ...options,
+
+        where: {
+            employeeId,
+            status: "WORKING",
+
+            workDate: {
+                [Op.gt]: today,
+            },
+        },
+    });
+
+    if (future) {
+        return future;
+    }
+
+    // Kiểm tra ca làm việc hôm nay chưa kết thúc
+    return EmployeeSchedule.findOne({
+        ...options,
+
+        where: {
+            employeeId,
+            status: "WORKING",
+            workDate: today,
+        },
+
+        include: [
+            {
+                model: Shift,
+                as: "shift",
+
+                attributes: [],
+
+                required: true,
+
+                paranoid: false,
+
+                where: {
+                    endTime: {
+                        [Op.gt]: time,
+                    },
+                },
+            },
+        ],
+    });
+}
+
+// Cập nhật trạng thái của bản ghi đã được khóa trong giao dịch
+export async function saveStatus(
+    record,
+    status,
+    transaction
+) {
+    if (record.status !== status) {
+        await record.update(
+            {
+                status,
+            },
+            {
+                fields: ["status"],
+                transaction,
+            }
+        );
+    }
 }

@@ -8,6 +8,10 @@ import {
 } from "../../constants/user.constant.js";
 
 import {
+    EMPLOYEE_STATUSES,
+} from "../../constants/employee.constant.js";
+
+import {
     getPaginationOptions,
     buildPagination,
 } from "../../utils/pagination.util.js";
@@ -88,16 +92,25 @@ export async function changeUserStatus(adminId, id, status) {
     }
 
     return sequelize.transaction(async (transaction) => {
+        // Kiểm tra hồ sơ nhân viên khi Admin yêu cầu mở khóa tài khoản
+        const profileForUnlock = status === USER_STATUSES.ACTIVE
+            ? await userRepository.findEmployeeForUnlock(id, transaction)
+            : null;
         const user = await userRepository.findUserForUpdate(
             id,
             transaction
         );
 
         // Kiểm tra tài khoản tồn tại
-        if (!user) {
+        // Không cho phép mở khóa tài khoản nhân viên đã nghỉ việc
+        if (
+            status === USER_STATUSES.ACTIVE &&
+            user.role === USER_ROLES.STAFF &&
+            profileForUnlock?.status !== EMPLOYEE_STATUSES.ACTIVE
+        ) {
             throw new AppError(
-                "Tài khoản không tồn tại",
-                HTTP_STATUS.NOT_FOUND
+                "Chỉ được mở khóa khi nhân viên có hồ sơ đang làm việc",
+                HTTP_STATUS.CONFLICT
             );
         }
 

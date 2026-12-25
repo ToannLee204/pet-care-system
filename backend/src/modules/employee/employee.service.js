@@ -26,6 +26,8 @@ import {
     phoneSchema,
 } from "../../validations/phone.validation.js";
 
+import * as userRepository from "../user/user.repository.js";
+
 // Tạo tài khoản STAFF và hồ sơ nhân viên tương ứng
 export async function createEmployee(input) {
     const {
@@ -182,5 +184,122 @@ export function updateEmployee(
     return employee.update(data, {
         fields,
         transaction,
+    });
+}
+
+// Lấy ngày và giờ hiện tại theo múi giờ Việt Nam
+function getStoreClock(now = new Date()) {
+    const timeZone = "Asia/Ho_Chi_Minh";
+
+    return {
+        today: now.toLocaleDateString("sv-SE", {
+            timeZone,
+        }),
+
+        time: now.toLocaleTimeString("en-GB", {
+            timeZone,
+            hourCycle: "h23",
+        }),
+    };
+}
+
+// Kiểm tra các ràng buộc trước khi cho nhân viên nghỉ việc
+async function checkEmployeeDeparture(employeeId, transaction) {
+    // Kiểm tra lịch hẹn chưa hoàn tất
+    const appointment = await repository.findOpenAppointment(
+        employeeId,
+        transaction
+    );
+
+    if (appointment) {
+        throw new AppError(
+            `Cần xử lý lịch hẹn ${appointment.appointmentCode} (${appointment.status}) trước khi cho nghỉ việc`,
+            HTTP_STATUS.CONFLICT
+        );
+    }
+
+    // Lấy ngày và giờ hiện tại của cửa hàng
+    const { today, time } = getStoreClock();
+
+    // Kiểm tra lịch làm việc chưa kết thúc
+    const schedule = await repository.findUnfinishedSchedule(
+        employeeId,
+        today,
+        time,
+        transaction
+    );
+
+    if (schedule) {
+        throw new AppError(
+            `Cần xử lý ca làm ngày ${schedule.workDate} trước khi cho nghỉ việc`,
+            HTTP_STATUS.CONFLICT
+        );
+    }
+}
+
+// Thay đổi trạng thái làm việc của nhân viên
+export function changeEmployeeStatus(id, status) {
+    // Thực hiện toàn bộ nghiệp vụ trong cùng một giao dịch
+    return sequelize.transaction(async (transaction) => {
+        // Tìm và khóa hồ sơ nhân viên
+        const employee = await repository.findEmployeeForUpdate(
+            id,
+            transaction
+        );
+
+        // Kiểm tra sự tồn tại của nhân viên
+        if (!employee) {
+            throw new AppError(
+                "Không tìm thấy nhân viên",
+                HTTP_STATUS.NOT_FOUND
+            );
+        }
+
+        // Tìm và khóa tài khoản đăng nhập liên kết
+        const user = await userRepository.findUserForUpdate(
+            employee.userId,
+            transaction
+        );
+
+        // Kiểm tra tài khoản liên kết và vai trò nhân viên
+        if (!user || user.role !== USER_ROLES.STAFF) {
+            throw new AppError(
+                "Hồ sơ không có tài khoản STAFF hợp lệ",
+                HTTP_STATUS.CONFLICT
+            );
+        }
+
+        // Xác định yêu cầu cho nhân viên nghỉ việc
+        const leaving = status === EMPLOYEE_STATUSES.INACTIVE;
+
+        // Kiểm tra lịch hẹn và lịch làm việc trước khi nghỉ việc
+        if (leaving && employee.status !== status) {
+            await checkEmployeeDeparture(
+                employee.id,
+                transaction
+            );
+        }
+
+        // Cập nhật trạng thái làm việc của nhân viên
+        await repository.saveStatus(
+            employee,
+            status,
+            transaction
+        );
+
+        // Khóa tài khoản đăng nhập khi nhân viên nghỉ việc
+        if (leaving) {
+            await repository.saveStatus(
+                user,
+                USER_STATUSES.LOCKED,
+                transaction
+            );
+        }
+
+        // Đọc lại hồ sơ nhân viên sau khi cập nhật
+        return getEmployeeById(
+            employee.id,
+            transaction
+        );
     });
 }

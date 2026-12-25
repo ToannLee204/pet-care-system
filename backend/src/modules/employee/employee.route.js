@@ -11,6 +11,7 @@ import {
     getEmployeesSchema,
     getEmployeeByIdSchema,
     updateEmployeeSchema,
+    changeEmployeeStatusSchema,
 } from "./employee.validation.js";
 
 import {
@@ -18,6 +19,7 @@ import {
     getEmployees,
     getEmployeeById,
     updateEmployee,
+    changeEmployeeStatus,
 } from "./employee.controller.js";
 
 const router = Router();
@@ -54,6 +56,13 @@ router.patch(
     "/:id",
     validate(updateEmployeeSchema),
     updateEmployee
+);
+
+// Thay đổi trạng thái làm việc của nhân viên
+router.patch(
+    "/:id/status",
+    validate(changeEmployeeStatusSchema),
+    changeEmployeeStatus
 );
 
 export default router;

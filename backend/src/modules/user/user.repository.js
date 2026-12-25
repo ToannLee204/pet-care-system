@@ -139,6 +139,7 @@ export function findUserForUpdate(id, transaction) {
             "status",
             "displayName",
             "avatar",
+            "role",
         ],
         transaction,
         lock: true,
@@ -165,4 +166,21 @@ export function updateAvatar(user, avatar, transaction) {
             transaction,
         }
     );
+}
+
+// Tìm và khóa hồ sơ nhân viên trước khi mở khóa tài khoản
+export function findEmployeeForUnlock(userId, transaction) {
+    return Employee.findOne({
+        where: {
+            userId,
+        },
+
+        attributes: [
+            "id",
+            "status",
+        ],
+
+        transaction,
+        lock: true,
+    });
 }

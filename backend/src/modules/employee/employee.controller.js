@@ -64,3 +64,20 @@ export async function updateEmployee(req, res) {
         data,
     });
 }
+
+// Tiếp nhận yêu cầu thay đổi trạng thái làm việc của nhân viên
+export async function changeEmployeeStatus(req, res) {
+    const { params, body } = req.validated;
+
+    const data = await employeeService.changeEmployeeStatus(
+        params.id,
+        body.status
+    );
+
+    res.set("Cache-Control", "no-store");
+
+    return sendSuccess(res, {
+        message: "Đã xử lý trạng thái làm việc của nhân viên",
+        data,
+    });
+}

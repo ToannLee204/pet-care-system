@@ -150,3 +150,60 @@ export function findEmployeeById(id, transaction) {
         transaction,
     });
 }
+
+// Tìm và khóa hồ sơ nhân viên trước khi cập nhật
+export function findEmployeeForUpdate(id, transaction) {
+    return Employee.findByPk(id, {
+        transaction,
+        lock: true,
+    });
+}
+
+// Kiểm tra số điện thoại đã thuộc về nhân viên khác hay chưa
+export function findOtherEmployeeByPhone(
+    id,
+    phone,
+    transaction
+) {
+    return Employee.findOne({
+        where: {
+            phone,
+            id: {
+                [Op.ne]: id,
+            },
+        },
+
+        attributes: ["id"],
+
+        paranoid: false,
+
+        transaction,
+    });
+}
+
+// Cập nhật các trường thông tin được phép của nhân viên
+export function updateEmployee(
+    employee,
+    data,
+    transaction
+) {
+    const allowedFields = [
+        "fullName",
+        "phone",
+        "gender",
+        "dateOfBirth",
+        "address",
+        "hireDate",
+        "description",
+    ];
+
+    // Chỉ lấy những trường thực sự được gửi lên
+    const fields = allowedFields.filter(
+        (field) => data[field] !== undefined
+    );
+
+    return employee.update(data, {
+        fields,
+        transaction,
+    });
+}

@@ -10,12 +10,14 @@ import {
     createEmployeeSchema,
     getEmployeesSchema,
     getEmployeeByIdSchema,
+    updateEmployeeSchema,
 } from "./employee.validation.js";
 
 import {
     createEmployee,
     getEmployees,
     getEmployeeById,
+    updateEmployee,
 } from "./employee.controller.js";
 
 const router = Router();
@@ -45,6 +47,13 @@ router.get(
     "/:id",
     validate(getEmployeeByIdSchema),
     getEmployeeById
+);
+
+// Cập nhật thông tin hồ sơ nhân viên
+router.patch(
+    "/:id",
+    validate(updateEmployeeSchema),
+    updateEmployee
 );
 
 export default router;

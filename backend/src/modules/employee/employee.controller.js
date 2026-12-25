@@ -47,3 +47,20 @@ export async function getEmployeeById(req, res) {
         data,
     });
 }
+
+// Tiếp nhận yêu cầu cập nhật hồ sơ nhân viên
+export async function updateEmployee(req, res) {
+    const { params, body } = req.validated;
+
+    const data = await employeeService.updateEmployee(
+        params.id,
+        body
+    );
+
+    res.set("Cache-Control", "no-store");
+
+    return sendSuccess(res, {
+        message: "Cập nhật hồ sơ nhân viên thành công",
+        data,
+    });
+}

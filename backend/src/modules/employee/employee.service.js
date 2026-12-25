@@ -157,3 +157,30 @@ export async function getEmployeeById(id, transaction) {
 
     return employee;
 }
+
+// Cập nhật các trường thông tin được phép của nhân viên
+export function updateEmployee(
+    employee,
+    data,
+    transaction
+) {
+    const allowedFields = [
+        "fullName",
+        "phone",
+        "gender",
+        "dateOfBirth",
+        "address",
+        "hireDate",
+        "description",
+    ];
+
+    // Chỉ lấy những trường thực sự được gửi lên
+    const fields = allowedFields.filter(
+        (field) => data[field] !== undefined
+    );
+
+    return employee.update(data, {
+        fields,
+        transaction,
+    });
+}

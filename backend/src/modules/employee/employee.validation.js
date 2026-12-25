@@ -148,3 +148,37 @@ export const getEmployeeByIdSchema = z.object({
     params: employeeIdParamsSchema,
     query: z.strictObject({}),
 });
+
+// Tái sử dụng các quy tắc kiểm tra từng trường khi tạo nhân viên
+const employeeFields = createEmployeeSchema.shape.body.shape;
+
+// Kiểm tra yêu cầu có ít nhất một trường cần cập nhật
+function hasEmployeeUpdates(body) {
+    return Object.keys(body).length > 0;
+}
+
+// Kiểm tra dữ liệu cập nhật hồ sơ nhân viên
+export const updateEmployeeSchema = z.object({
+    params: employeeIdParamsSchema,
+
+    query: z.strictObject({}),
+
+    body: z.strictObject({
+        fullName: employeeFields.fullName.optional(),
+
+        phone: employeeFields.phone.optional(),
+
+        gender: employeeFields.gender,
+
+        dateOfBirth: employeeFields.dateOfBirth,
+
+        address: employeeFields.address,
+
+        hireDate: employeeFields.hireDate.optional(),
+
+        description: employeeFields.description,
+    }).refine(
+        hasEmployeeUpdates,
+        "Cần gửi ít nhất một trường để cập nhật"
+    ),
+});

@@ -122,3 +122,29 @@ export const getEmployeesSchema = z.object({
             .optional(),
     }).strict(),
 });
+
+// Kiểm tra ID nhân viên theo kiểu INT UNSIGNED của MySQL
+const employeeIdParamsSchema = z.strictObject({
+    id: z
+        .string()
+        .regex(
+            /^[1-9][0-9]*$/,
+            "ID nhân viên phải là số nguyên dương, không có số 0 ở đầu"
+        )
+        .transform(Number)
+        .pipe(
+            z.number()
+                .int()
+                .min(1)
+                .max(
+                    4294967295,
+                    "ID nhân viên vượt quá giới hạn cho phép"
+                )
+        ),
+});
+
+// Kiểm tra dữ liệu đầu vào của API xem chi tiết nhân viên
+export const getEmployeeByIdSchema = z.object({
+    params: employeeIdParamsSchema,
+    query: z.strictObject({}),
+});

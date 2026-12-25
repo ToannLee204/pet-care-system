@@ -33,3 +33,17 @@ export async function getEmployees(req, res) {
         pagination: result.pagination,
     });
 }
+
+// Tiếp nhận yêu cầu xem thông tin chi tiết nhân viên
+export async function getEmployeeById(req, res) {
+    const { id } = req.validated.params;
+
+    const data = await employeeService.getEmployeeById(id);
+
+    res.set("Cache-Control", "no-store");
+
+    return sendSuccess(res, {
+        message: "Lấy thông tin chi tiết nhân viên thành công",
+        data,
+    });
+}

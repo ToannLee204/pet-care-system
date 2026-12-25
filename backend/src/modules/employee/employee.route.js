@@ -9,11 +9,13 @@ import { USER_ROLES } from "../../constants/user.constant.js";
 import {
     createEmployeeSchema,
     getEmployeesSchema,
+    getEmployeeByIdSchema,
 } from "./employee.validation.js";
 
 import {
     createEmployee,
     getEmployees,
+    getEmployeeById,
 } from "./employee.controller.js";
 
 const router = Router();
@@ -36,6 +38,13 @@ router.get(
     "/",
     validate(getEmployeesSchema),
     getEmployees
+);
+
+// Xem thông tin chi tiết nhân viên theo ID
+router.get(
+    "/:id",
+    validate(getEmployeeByIdSchema),
+    getEmployeeById
 );
 
 export default router;

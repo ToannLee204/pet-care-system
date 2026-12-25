@@ -138,3 +138,22 @@ export async function getEmployees(query) {
         pagination: buildPagination(query, count),
     };
 }
+
+// Lấy thông tin chi tiết nhân viên theo ID
+export async function getEmployeeById(id, transaction) {
+    // Truy vấn hồ sơ nhân viên và tài khoản liên kết
+    const employee = await repository.findEmployeeById(
+        id,
+        transaction
+    );
+
+    // Kiểm tra sự tồn tại của hồ sơ nhân viên
+    if (!employee) {
+        throw new AppError(
+            "Không tìm thấy nhân viên",
+            HTTP_STATUS.NOT_FOUND
+        );
+    }
+
+    return employee;
+}

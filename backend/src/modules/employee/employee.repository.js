@@ -112,3 +112,41 @@ export function findEmployees({
         offset,
     });
 }
+
+// Lấy thông tin chi tiết nhân viên và tài khoản liên kết theo ID nhân viên
+export function findEmployeeById(id, transaction) {
+    return Employee.findByPk(id, {
+        attributes: [
+            "id",
+            "userId",
+            "employeeCode",
+            "fullName",
+            "phone",
+            "gender",
+            "dateOfBirth",
+            "address",
+            "hireDate",
+            "description",
+            "status",
+            "createdAt",
+            "updatedAt",
+        ],
+
+        include: [
+            {
+                model: User,
+                as: "user",
+                attributes: [
+                    "id",
+                    "email",
+                    "displayName",
+                    "avatar",
+                    "status",
+                ],
+                required: false,
+            },
+        ],
+
+        transaction,
+    });
+}

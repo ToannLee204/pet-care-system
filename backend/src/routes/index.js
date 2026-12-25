@@ -3,6 +3,7 @@ import { sendSuccess } from "../utils/api-response.util.js";
 import authRoutes from "../modules/auth/auth.route.js";
 import userRoutes from "../modules/user/user.route.js";
 import customerRoutes from "../modules/customer/customer.route.js";
+import employeeRoutes from "../modules/employee/employee.route.js";
 const router = express.Router();
 
 router.get("/health", (req, res) => {
@@ -19,4 +20,6 @@ router.use("/auth", authRoutes);
 router.use("/users", userRoutes);
 // Quản lý khách hàng
 router.use("/customers", customerRoutes);
+// Đăng ký các API quản lý nhân viên
+router.use("/employees", employeeRoutes);
 export default router;

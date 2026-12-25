@@ -7,6 +7,10 @@ import { AppError } from "../errors/app.error.js";
 import { HTTP_STATUS } from "../constants/http-status.constant.js";
 import { USER_STATUSES } from "../constants/user.constant.js";
 
+import {
+    canAccessAccount,
+} from "../modules/auth/auth.service.js";
+
 /**
  * Middleware xác thực người dùng
  */
@@ -62,11 +66,13 @@ export async function authenticate(req, res, next) {
         );
     }
 
-    // Kiểm tra trạng thái tài khoản
-    if (user.status !== USER_STATUSES.ACTIVE) {
-        throw new AppError(
-            "Tài khoản đã bị khóa",
-            HTTP_STATUS.FORBIDDEN
+    // Kiểm tra trạng thái tài khoản và điều kiện làm việc của nhân viên
+    if (!(await canAccessAccount(user))) {
+        return next(
+            new AppError(
+                "Tài khoản không được phép truy cập",
+                HTTP_STATUS.FORBIDDEN
+            )
         );
     }
 

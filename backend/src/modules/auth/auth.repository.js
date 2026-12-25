@@ -6,6 +6,10 @@ import {
 
 import { USER_STATUSES } from "../../constants/user.constant.js";
 
+import {
+    EMPLOYEE_STATUSES,
+} from "../../constants/employee.constant.js";
+
 /**
  * Tạo tài khoản người dùng
  */
@@ -117,4 +121,20 @@ export async function updatePassword(userId, oldHash, newHash) {
     );
 
     return count;
+}
+
+// Tìm hồ sơ nhân viên đang làm việc theo ID tài khoản đăng nhập
+export function findActiveEmployeeByUserId(userId) {
+    return Employee.findOne({
+        where: {
+            userId,
+            status: EMPLOYEE_STATUSES.ACTIVE,
+        },
+
+        attributes: [
+            "id",
+        ],
+
+        paranoid: true,
+    });
 }

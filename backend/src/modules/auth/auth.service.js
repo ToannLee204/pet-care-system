@@ -21,6 +21,10 @@ import {
 import { generateAccessToken } from "../../utils/jwt.util.js";
 
 import authConfig from "../../config/auth.js";
+
+import {
+    findActiveEmployeeByUserId,
+} from "./auth.repository.js";
 /**
  * Đăng ký tài khoản khách hàng
  */
@@ -83,6 +87,7 @@ export async function register({
 /**
  * Đăng nhập tài khoản
  */
+// Xác thực thông tin đăng nhập và cấp Access Token
 export async function login({ email, password }) {
     // Tìm tài khoản
     const user = await authRepository.findUserByEmail(email);
@@ -100,8 +105,8 @@ export async function login({ email, password }) {
         await hashPassword(password);
     }
 
-    // Kiểm tra thông tin đăng nhập và trạng thái tài khoản
-    if (!user || !isValid || user.status !== USER_STATUSES.ACTIVE) {
+    // Kiểm tra thông tin đăng nhập và điều kiện truy cập tài khoản
+    if (!user || !isValid || !(await canAccessAccount(user))) {
         throw new AppError(
             "Không thể đăng nhập. Vui lòng kiểm tra email và mật khẩu.",
             HTTP_STATUS.UNAUTHORIZED
@@ -216,3 +221,25 @@ export async function changePassword(
     }
 }
 
+// Kiểm tra điều kiện truy cập của tài khoản và hồ sơ nhân viên
+export async function canAccessAccount(user) {
+    // Từ chối tài khoản không tồn tại hoặc đã bị khóa
+    if (!user || user.status !== USER_STATUSES.ACTIVE) {
+        return false;
+    }
+
+    // Kiểm tra hồ sơ làm việc đối với tài khoản nhân viên
+    if (user.role === USER_ROLES.STAFF) {
+        const employee = await authRepository.findActiveEmployeeByUserId(
+            user.id
+        );
+
+        return Boolean(employee);
+    }
+
+    // Cho phép tài khoản Admin và Customer đang hoạt động
+    return (
+        user.role === USER_ROLES.ADMIN ||
+        user.role === USER_ROLES.CUSTOMER
+    );
+}

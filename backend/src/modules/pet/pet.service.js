@@ -8,6 +8,13 @@ import { PET_TYPE_STATUSES } from "../../constants/pet-type.constant.js";
 
 import * as petRepository from "./pet.repository.js";
 
+import {
+    getPaginationOptions,
+    buildPagination
+} from "../../utils/pagination.util.js";
+
+import { phoneSchema } from "../../validations/phone.validation.js";
+
 // Xác định hồ sơ khách hàng từ tài khoản đang đăng nhập
 async function requireMyCustomer(userId, transaction) {
 
@@ -116,4 +123,53 @@ export async function getMyPets(userId) {
     return petRepository.findPetsByCustomerId(
         customer.id
     );
+}
+
+// Xử lý nghiệp vụ lấy danh sách thú cưng toàn hệ thống dành cho Admin
+export async function getPets(query) {
+
+    // Tính số lượng bản ghi và vị trí bắt đầu phân trang
+    const { limit, offset } = getPaginationOptions(query);
+
+    // Lấy các điều kiện tìm kiếm và lọc đã được kiểm tra
+    const {
+        search,
+        customerId,
+        petTypeId,
+        breedId,
+        gender,
+        furType
+    } = query;
+
+    // Khởi tạo từ khóa tìm kiếm theo số điện thoại
+    let phoneSearch = search;
+
+    // Chuẩn hóa số điện thoại nếu từ khóa là một số điện thoại đầy đủ
+    if (search) {
+        const phone = await phoneSchema.safeParseAsync(search);
+
+        // Sử dụng số điện thoại sau khi đã chuẩn hóa
+        if (phone.success) {
+            phoneSearch = phone.data;
+        }
+    }
+
+    // Truy vấn danh sách thú cưng theo các điều kiện đã chọn
+    const { rows, count } = await petRepository.findPets({
+        search,
+        phoneSearch,
+        customerId,
+        petTypeId,
+        breedId,
+        gender,
+        furType,
+        limit,
+        offset
+    });
+
+    // Trả về danh sách thú cưng và thông tin phân trang
+    return {
+        data: rows,
+        pagination: buildPagination(query, count)
+    };
 }

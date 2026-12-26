@@ -50,3 +50,24 @@ export async function getMyPets(req, res) {
     });
 }
 
+// Xử lý yêu cầu lấy danh sách thú cưng toàn hệ thống dành cho Admin
+export async function getPets(req, res) {
+
+    // Ngăn lưu bộ nhớ đệm do kết quả chứa thông tin khách hàng
+    res.set("Cache-Control", "no-store");
+
+    // Lấy các tham số truy vấn đã được kiểm tra và chuẩn hóa
+    const query = req.validated.query;
+
+    // Gọi service lấy danh sách thú cưng và thông tin phân trang
+    const { data, pagination } = await petService.getPets(
+        query
+    );
+
+    // Trả về danh sách thú cưng và thông tin phân trang
+    return sendSuccess(res, {
+        message: "Lấy danh sách thú cưng thành công",
+        data,
+        pagination
+    });
+}

@@ -1,5 +1,5 @@
 import { z } from "zod";
-
+import { paginationQuerySchema } from "../../validations/pagination.validation.js";
 import {
     PET_GENDERS,
     PET_FUR_TYPES
@@ -190,4 +190,43 @@ export const updatePetSchema = z.object({
         .refine(hasPetUpdates, {
             error: "Vui lòng cung cấp ít nhất một thông tin cần cập nhật."
         })
+});
+
+// Kiểm tra dữ liệu tìm kiếm, lọc và phân trang danh sách thú cưng của Admin
+export const getPetsSchema = z.object({
+    query: paginationQuerySchema.extend({
+
+        // Kiểm tra từ khóa tìm kiếm
+        search: z
+            .string()
+            .trim()
+            .max(100, {
+                error: "Từ khóa tìm kiếm không được vượt quá 100 ký tự."
+            })
+            .optional(),
+
+        // Kiểm tra mã khách hàng sở hữu thú cưng
+        customerId: pathIdSchema.optional(),
+
+        // Kiểm tra mã loại thú cưng
+        petTypeId: pathIdSchema.optional(),
+
+        // Kiểm tra mã giống thú cưng
+        breedId: pathIdSchema.optional(),
+
+        // Kiểm tra giới tính thú cưng
+        gender: z
+            .enum(Object.values(PET_GENDERS), {
+                error: "Giới tính thú cưng phải là MALE hoặc FEMALE."
+            })
+            .optional(),
+
+        // Kiểm tra loại lông thú cưng
+        furType: z
+            .enum(Object.values(PET_FUR_TYPES), {
+                error: "Loại lông phải là SHORT hoặc LONG."
+            })
+            .optional()
+
+    }).strict()
 });

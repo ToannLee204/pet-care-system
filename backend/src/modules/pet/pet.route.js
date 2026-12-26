@@ -6,7 +6,10 @@ import { validate } from "../../middlewares/validate.middleware.js";
 
 import { USER_ROLES } from "../../constants/user.constant.js";
 
-import { createMyPetSchema } from "./pet.validation.js";
+import {
+    createMyPetSchema,
+    getPetsSchema
+} from "./pet.validation.js";
 
 import * as petController from "./pet.controller.js";
 
@@ -29,6 +32,14 @@ router.get(
     "/me",
     authorize(USER_ROLES.CUSTOMER),
     petController.getMyPets
+);
+
+// Admin xem danh sách thú cưng toàn hệ thống
+router.get(
+    "/",
+    authorize(USER_ROLES.ADMIN),
+    validate(getPetsSchema),
+    petController.getPets
 );
 
 export default router;

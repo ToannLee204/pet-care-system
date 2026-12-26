@@ -5,6 +5,8 @@ import {
     PetType
 } from "../../models/index.js";
 
+import { Op } from "sequelize";
+
 // Tìm hồ sơ khách hàng theo mã tài khoản đang đăng nhập
 export function findCustomerByUserId(userId, transaction) {
     return Customer.findOne({
@@ -142,3 +144,154 @@ export function findPetsByCustomerId(customerId) {
         order: [["id", "DESC"]]
     });
 }
+
+// Tạo điều kiện tìm kiếm chuỗi con và xử lý ký tự đặc biệt của LIKE
+function containsText(value) {
+
+    // Xử lý các ký tự phần trăm, gạch dưới và gạch chéo ngược
+    const escaped = value.replace(/[\\%_]/g, "\\$&");
+
+    // Tìm kiếm từ khóa tại bất kỳ vị trí nào trong chuỗi
+    return {
+        [Op.like]: `%${escaped}%`
+    };
+}
+
+// Truy vấn danh sách thú cưng toàn hệ thống theo điều kiện tìm kiếm và phân trang
+export function findPets({
+    search,
+    phoneSearch,
+    customerId,
+    petTypeId,
+    breedId,
+    gender,
+    furType,
+    limit,
+    offset
+}) {
+
+    // Khởi tạo đối tượng chứa các điều kiện truy vấn
+    const where = {};
+
+    // Lọc thú cưng theo khách hàng sở hữu
+    if (customerId !== undefined) {
+        where.customerId = customerId;
+    }
+
+    // Lọc thú cưng theo giống
+    if (breedId !== undefined) {
+        where.breedId = breedId;
+    }
+
+    // Lọc thú cưng theo giới tính
+    if (gender !== undefined) {
+        where.gender = gender;
+    }
+
+    // Lọc thú cưng theo loại lông
+    if (furType !== undefined) {
+        where.furType = furType;
+    }
+
+    // Tìm kiếm theo tên thú cưng, chủ sở hữu, số điện thoại hoặc tên giống
+    if (search) {
+        where[Op.or] = [
+
+            // Tìm kiếm theo tên thú cưng
+            {
+                name: containsText(search)
+            },
+
+            // Tìm kiếm theo họ tên chủ sở hữu
+            {
+                "$customer.full_name$": containsText(search)
+            },
+            // Tìm kiếm theo số điện thoại chủ sở hữu
+            {
+                "$customer.phone$": containsText(phoneSearch)
+            },
+
+            // Tìm kiếm theo tên giống thú cưng
+            {
+                "$breed.name$": containsText(search)
+            }
+        ];
+    }
+
+    // Xác định Admin có sử dụng bộ lọc loại thú cưng hay không
+    const filterByType = petTypeId !== undefined;
+
+    // Truy vấn danh sách và tổng số thú cưng thỏa mãn điều kiện
+    return Pet.findAndCountAll({
+
+        // Lấy các trường cần thiết cho danh sách quản lý thú cưng
+        attributes: [
+            "id",
+            "name",
+            "gender",
+            "weight",
+            "furType",
+            "image",
+            "customerId",
+            "breedId",
+            "createdAt"
+        ],
+
+        // Áp dụng điều kiện tìm kiếm và lọc
+        where,
+
+        // Lấy thông tin chủ sở hữu, giống và loại thú cưng
+        include: [
+
+            // Lấy thông tin khách hàng sở hữu thú cưng
+            {
+                model: Customer,
+                as: "customer",
+
+                attributes: [
+                    "id",
+                    "fullName",
+                    "phone"
+                ],
+
+                // Giữ lại hồ sơ thú cưng nếu không lấy được khách hàng liên kết
+                required: false
+            },
+
+            // Lấy thông tin giống thú cưng
+            {
+                model: Breed,
+                as: "breed",
+
+                attributes: [
+                    "id",
+                    "name",
+                    "status"
+                ],
+
+                // Bắt buộc giống phải khớp khi có bộ lọc loại thú cưng
+                required: filterByType,
+
+                // Lọc theo loại thông qua bảng breeds
+                where: filterByType
+                    ? { petTypeId }
+                    : undefined,
+
+                // Lấy thông tin loại thú cưng
+                include: [
+                    includePetType()
+                ]
+            }
+        ],
+
+        // Sắp xếp hồ sơ được tạo gần nhất lên đầu
+        order: [["id", "DESC"]],
+
+        // Giới hạn số bản ghi trên mỗi trang
+        limit,
+
+        // Xác định vị trí bắt đầu lấy dữ liệu
+        offset
+    });
+}
+

@@ -1,0 +1,52 @@
+import { HTTP_STATUS } from "../../constants/http-status.constant.js";
+import { sendSuccess } from "../../utils/api-response.util.js";
+
+import * as petService from "./pet.service.js";
+
+// Xử lý yêu cầu thêm thú cưng của khách hàng đang đăng nhập
+export async function createMyPet(req, res) {
+
+    // Ngăn lưu bộ nhớ đệm đối với dữ liệu cá nhân
+    res.set("Cache-Control", "no-store");
+
+    // Lấy mã tài khoản từ thông tin xác thực
+    const userId = req.user.id;
+
+    // Lấy dữ liệu hồ sơ thú cưng đã được kiểm tra
+    const data = req.validated.body;
+
+    // Gọi service tạo hồ sơ thú cưng
+    const pet = await petService.createMyPet(
+        userId,
+        data
+    );
+
+    // Trả về thông tin thú cưng vừa được tạo
+    return sendSuccess(res, {
+        statusCode: HTTP_STATUS.CREATED,
+        message: "Thêm thú cưng thành công",
+        data: pet
+    });
+}
+
+// Xử lý yêu cầu xem danh sách thú cưng của khách hàng đang đăng nhập
+export async function getMyPets(req, res) {
+
+    // Ngăn lưu bộ nhớ đệm đối với dữ liệu cá nhân
+    res.set("Cache-Control", "no-store");
+
+    // Lấy mã tài khoản từ thông tin xác thực
+    const userId = req.user.id;
+
+    // Gọi service lấy danh sách thú cưng của khách hàng
+    const pets = await petService.getMyPets(
+        userId
+    );
+
+    // Trả về danh sách thú cưng
+    return sendSuccess(res, {
+        message: "Lấy danh sách thú cưng thành công",
+        data: pets
+    });
+}
+

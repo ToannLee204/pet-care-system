@@ -1,11 +1,34 @@
 import { Router } from "express";
 
 import { authenticate } from "../../middlewares/auth.middleware.js";
+import { authorize } from "../../middlewares/authorize.middleware.js";
+import { validate } from "../../middlewares/validate.middleware.js";
+
+import { USER_ROLES } from "../../constants/user.constant.js";
+
+import { createMyPetSchema } from "./pet.validation.js";
+
+import * as petController from "./pet.controller.js";
 
 // Khởi tạo router quản lý hồ sơ thú cưng
 const router = Router();
 
 // Yêu cầu xác thực đối với toàn bộ API quản lý hồ sơ thú cưng
 router.use(authenticate);
+
+// Khách hàng thêm thú cưng thuộc quyền sở hữu của mình
+router.post(
+    "/me",
+    authorize(USER_ROLES.CUSTOMER),
+    validate(createMyPetSchema),
+    petController.createMyPet
+);
+
+// Khách hàng xem danh sách thú cưng của mình
+router.get(
+    "/me",
+    authorize(USER_ROLES.CUSTOMER),
+    petController.getMyPets
+);
 
 export default router;

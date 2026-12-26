@@ -8,7 +8,8 @@ import { USER_ROLES } from "../../constants/user.constant.js";
 
 import {
     createMyPetSchema,
-    getPetsSchema
+    getPetsSchema,
+    getPetByIdSchema
 } from "./pet.validation.js";
 
 import * as petController from "./pet.controller.js";
@@ -40,6 +41,17 @@ router.get(
     authorize(USER_ROLES.ADMIN),
     validate(getPetsSchema),
     petController.getPets
+);
+
+// Admin và khách hàng xem chi tiết thú cưng theo phạm vi được phép
+router.get(
+    "/:id",
+    authorize(
+        USER_ROLES.ADMIN,
+        USER_ROLES.CUSTOMER
+    ),
+    validate(getPetByIdSchema),
+    petController.getPetById
 );
 
 export default router;

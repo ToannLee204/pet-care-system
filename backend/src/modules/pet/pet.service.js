@@ -15,6 +15,8 @@ import {
 
 import { phoneSchema } from "../../validations/phone.validation.js";
 
+import { USER_ROLES } from "../../constants/user.constant.js";
+
 // Xác định hồ sơ khách hàng từ tài khoản đang đăng nhập
 async function requireMyCustomer(userId, transaction) {
 
@@ -172,4 +174,53 @@ export async function getPets(query) {
         data: rows,
         pagination: buildPagination(query, count)
     };
+}
+
+// Xử lý nghiệp vụ xem chi tiết thú cưng theo quyền của người dùng
+export async function getPetById(user, id) {
+
+    // Kiểm tra mã tài khoản trước khi truy vấn dữ liệu
+    if (!Number.isSafeInteger(user?.id) || user.id <= 0) {
+        throw new AppError(
+            "Tài khoản không hợp lệ.",
+            HTTP_STATUS.UNAUTHORIZED
+        );
+    }
+
+    // Khởi tạo biến lưu thông tin thú cưng
+    let pet;
+
+    // Khách hàng chỉ được xem thú cưng thuộc quyền sở hữu của mình
+    if (user.role === USER_ROLES.CUSTOMER) {
+        pet = await petRepository.findOwnedPetById(
+            id,
+            user.id
+        );
+    }
+
+    // Admin được xem chi tiết toàn bộ hồ sơ thú cưng
+    else if (user.role === USER_ROLES.ADMIN) {
+        pet = await petRepository.findPetByIdForAdmin(
+            id
+        );
+    }
+
+    // Từ chối các vai trò không được phép thực hiện chức năng
+    else {
+        throw new AppError(
+            "Bạn không có quyền xem hồ sơ thú cưng.",
+            HTTP_STATUS.FORBIDDEN
+        );
+    }
+
+    // Không tiết lộ sự tồn tại của hồ sơ ngoài phạm vi được phép xem
+    if (!pet) {
+        throw new AppError(
+            "Không tìm thấy hồ sơ thú cưng.",
+            HTTP_STATUS.NOT_FOUND
+        );
+    }
+
+    // Trả về thông tin chi tiết thú cưng
+    return pet;
 }

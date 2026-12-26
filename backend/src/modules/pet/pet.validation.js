@@ -230,3 +230,13 @@ export const getPetsSchema = z.object({
 
     }).strict()
 });
+
+// Kiểm tra dữ liệu đầu vào khi xem chi tiết hồ sơ thú cưng
+export const getPetByIdSchema = z.object({
+
+    // Kiểm tra mã thú cưng trên đường dẫn
+    params: petIdParamsSchema,
+
+    // Không cho phép truyền thêm tham số truy vấn
+    query: z.strictObject({})
+});

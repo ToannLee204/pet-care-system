@@ -71,3 +71,25 @@ export async function getPets(req, res) {
         pagination
     });
 }
+
+// Xử lý yêu cầu xem chi tiết hồ sơ thú cưng
+export async function getPetById(req, res) {
+
+    // Ngăn lưu bộ nhớ đệm đối với dữ liệu cá nhân
+    res.set("Cache-Control", "no-store");
+
+    // Lấy mã thú cưng đã được kiểm tra và chuẩn hóa
+    const { id } = req.validated.params;
+
+    // Gọi service xử lý quyền truy cập và lấy thông tin thú cưng
+    const pet = await petService.getPetById(
+        req.user,
+        id
+    );
+
+    // Trả về thông tin chi tiết hồ sơ thú cưng
+    return sendSuccess(res, {
+        message: "Lấy chi tiết thú cưng thành công",
+        data: pet
+    });
+}

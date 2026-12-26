@@ -295,3 +295,112 @@ export function findPets({
     });
 }
 
+// Khai báo các trường thông tin chi tiết thú cưng dùng chung
+const PET_DETAIL_ATTRIBUTES = [
+    "id",
+    "name",
+    "breedId",
+    "gender",
+    "dateOfBirth",
+    "weight",
+    "furType",
+    "color",
+    "image",
+    "specialNotes",
+    "createdAt",
+    "updatedAt"
+];
+
+// Khai báo quan hệ lấy thông tin giống và loại của hồ sơ thú cưng
+function includeBreedForDetail() {
+    return {
+        model: Breed,
+        as: "breed",
+
+        // Lấy thông tin cơ bản của giống thú cưng
+        attributes: [
+            "id",
+            "name",
+            "status"
+        ],
+
+        // Giữ lại hồ sơ thú cưng nếu không lấy được giống liên kết
+        required: false,
+
+        // Lấy thông tin loại thú cưng tương ứng
+        include: [
+            includePetType()
+        ]
+    };
+}
+
+// Tìm thú cưng thuộc quyền sở hữu của tài khoản khách hàng đang đăng nhập
+export function findOwnedPetById(id, userId) {
+    return Pet.findOne({
+
+        // Tìm thú cưng theo mã hồ sơ
+        where: {
+            id
+        },
+
+        // Chỉ lấy những trường thông tin được phép hiển thị
+        attributes: PET_DETAIL_ATTRIBUTES,
+
+        include: [
+
+            // Lấy thông tin giống và loại thú cưng
+            includeBreedForDetail(),
+
+            // Kiểm tra quyền sở hữu thông qua hồ sơ khách hàng
+            {
+                model: Customer,
+                as: "customer",
+
+                // Không trả về thông tin cá nhân của khách hàng
+                attributes: [],
+
+                // Đối chiếu tài khoản đăng nhập với chủ sở hữu
+                where: {
+                    userId
+                },
+
+                // Bắt buộc thú cưng phải thuộc đúng khách hàng
+                required: true
+            }
+        ]
+    });
+}
+
+// Tìm chi tiết thú cưng và thông tin chủ sở hữu dành cho Admin
+export function findPetByIdForAdmin(id) {
+    return Pet.findByPk(id, {
+
+        // Lấy thông tin chi tiết thú cưng và mã khách hàng sở hữu
+        attributes: [
+            ...PET_DETAIL_ATTRIBUTES,
+            "customerId"
+        ],
+
+        include: [
+
+            // Lấy thông tin giống và loại thú cưng
+            includeBreedForDetail(),
+
+            // Lấy thông tin liên hệ của chủ sở hữu
+            {
+                model: Customer,
+                as: "customer",
+
+                // Chỉ lấy những thông tin cần thiết cho quản lý
+                attributes: [
+                    "id",
+                    "fullName",
+                    "phone"
+                ],
+
+                // Giữ lại hồ sơ thú cưng nếu khách hàng liên kết không khả dụng
+                required: false
+            }
+        ]
+    });
+}

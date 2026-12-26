@@ -9,7 +9,9 @@ import { USER_ROLES } from "../../constants/user.constant.js";
 import {
     createMyPetSchema,
     getPetsSchema,
-    getPetByIdSchema
+    getPetByIdSchema,
+    updatePetSchema,
+    updatePetReceptionSchema
 } from "./pet.validation.js";
 
 import * as petController from "./pet.controller.js";
@@ -52,6 +54,25 @@ router.get(
     ),
     validate(getPetByIdSchema),
     petController.getPetById
+);
+
+// Nhân viên cập nhật thông tin thú cưng trong quá trình tiếp nhận
+router.patch(
+    "/:id/reception",
+    authorize(USER_ROLES.STAFF),
+    validate(updatePetReceptionSchema),
+    petController.updatePetReception
+);
+
+// Admin và khách hàng cập nhật hồ sơ thú cưng theo phạm vi được phép
+router.patch(
+    "/:id",
+    authorize(
+        USER_ROLES.ADMIN,
+        USER_ROLES.CUSTOMER
+    ),
+    validate(updatePetSchema),
+    petController.updatePet
 );
 
 export default router;

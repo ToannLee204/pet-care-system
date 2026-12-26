@@ -466,3 +466,48 @@ export function findCustomerWithPets(customerId) {
         ]
     });
 }
+
+// Tìm và khóa hồ sơ thú cưng theo phạm vi quyền truy cập
+export function findPetForUpdate(where, transaction) {
+    return Pet.findOne({
+
+        // Áp dụng điều kiện mã thú cưng và chủ sở hữu nếu có
+        where,
+
+        // Sử dụng giao dịch hiện tại
+        transaction,
+
+        // Khóa bản ghi trong quá trình cập nhật
+        lock: true
+    });
+}
+
+// Cập nhật hồ sơ thú cưng và đọc lại dữ liệu theo quyền được phép
+export async function savePetChanges(
+    pet,
+    changes,
+    fields,
+    transaction
+) {
+
+    // Chỉ cập nhật những trường đã được kiểm tra và gửi lên
+    await pet.update(
+        changes,
+        {
+            fields: Object.keys(changes),
+            transaction
+        }
+    );
+
+    // Đọc lại dữ liệu sau khi cập nhật trong cùng giao dịch
+    return Pet.findByPk(
+        pet.id,
+        {
+            attributes: [
+                "id",
+                ...fields
+            ],
+            transaction
+        }
+    );
+}

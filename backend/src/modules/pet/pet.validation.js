@@ -178,13 +178,16 @@ function hasPetUpdates(body) {
     return Object.keys(body).length > 0;
 }
 
-// Kiểm tra dữ liệu khi khách hàng hoặc Admin cập nhật hồ sơ thú cưng
+// Kiểm tra dữ liệu khi Admin hoặc khách hàng cập nhật hồ sơ thú cưng
 export const updatePetSchema = z.object({
 
-    // Kiểm tra mã thú cưng cần cập nhật
+    // Kiểm tra mã thú cưng trên đường dẫn
     params: petIdParamsSchema,
 
-    // Cho phép cập nhật từng trường thông tin
+    // Không cho phép truyền thêm tham số truy vấn
+    query: z.strictObject({}),
+
+    // Cho phép cập nhật từng trường thông tin của hồ sơ
     body: petBodySchema
         .partial()
         .refine(hasPetUpdates, {
@@ -251,3 +254,24 @@ export const getCustomerPetsSchema = z.object({
     query: z.strictObject({})
 });
 
+// Kiểm tra dữ liệu khi nhân viên cập nhật thông tin thú cưng lúc tiếp nhận
+export const updatePetReceptionSchema = z.object({
+
+    // Kiểm tra mã thú cưng trên đường dẫn
+    params: petIdParamsSchema,
+
+    // Không cho phép tự truyền mã khách hàng qua query
+    query: z.strictObject({}),
+
+    // Chỉ cho phép nhân viên cập nhật các trường phục vụ tiếp nhận
+    body: petBodySchema
+        .pick({
+            weight: true,
+            furType: true,
+            specialNotes: true
+        })
+        .partial()
+        .refine(hasPetUpdates, {
+            error: "Vui lòng cung cấp ít nhất một thông tin tiếp nhận."
+        })
+});

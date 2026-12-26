@@ -3,6 +3,10 @@ import { sendSuccess } from "../../utils/api-response.util.js";
 
 import * as petService from "./pet.service.js";
 
+import {
+    getStaffPetReception
+} from "../../middlewares/pet-reception.middleware.js";
+
 // Xử lý yêu cầu thêm thú cưng của khách hàng đang đăng nhập
 export async function createMyPet(req, res) {
 
@@ -134,6 +138,56 @@ export async function createCustomerPet(req, res) {
     return sendSuccess(res, {
         statusCode: HTTP_STATUS.CREATED,
         message: "Thêm thú cưng cho khách hàng thành công",
+        data: pet
+    });
+}
+
+// Xử lý yêu cầu cập nhật hồ sơ thú cưng của Admin hoặc chủ sở hữu
+export async function updatePet(req, res) {
+
+    // Ngăn lưu bộ nhớ đệm đối với dữ liệu cá nhân
+    res.set("Cache-Control", "no-store");
+
+    // Lấy mã thú cưng và thông tin cập nhật đã được kiểm tra
+    const { params, body } = req.validated;
+
+    // Gọi service kiểm tra quyền sở hữu và cập nhật hồ sơ
+    const pet = await petService.updatePet(
+        req.user,
+        params.id,
+        body
+    );
+
+    // Trả về thông tin thú cưng sau khi cập nhật
+    return sendSuccess(res, {
+        message: "Cập nhật hồ sơ thú cưng thành công",
+        data: pet
+    });
+}
+
+// Xử lý yêu cầu cập nhật thông tin thú cưng khi nhân viên tiếp nhận
+export async function updatePetReception(req, res) {
+
+    // Ngăn lưu bộ nhớ đệm đối với dữ liệu cá nhân
+    res.set("Cache-Control", "no-store");
+
+    // Lấy mã thú cưng và thông tin tiếp nhận đã được kiểm tra
+    const { params, body } = req.validated;
+
+    // Xác định khách hàng đang được nhân viên tiếp nhận
+    const reception = getStaffPetReception(req);
+
+    // Gọi service cập nhật thông tin theo quyền của nhân viên
+    const pet = await petService.updatePet(
+        req.user,
+        params.id,
+        body,
+        reception
+    );
+
+    // Trả về kết quả cập nhật thông tin tiếp nhận
+    return sendSuccess(res, {
+        message: "Cập nhật thông tin tiếp nhận thành công",
         data: pet
     });
 }

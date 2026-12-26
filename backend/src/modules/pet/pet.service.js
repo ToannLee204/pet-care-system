@@ -17,6 +17,25 @@ import { phoneSchema } from "../../validations/phone.validation.js";
 
 import { USER_ROLES } from "../../constants/user.constant.js";
 
+// Danh sách trường Admin và chủ sở hữu được phép cập nhật
+const PET_EDIT_FIELDS = [
+    "breedId",
+    "name",
+    "gender",
+    "dateOfBirth",
+    "weight",
+    "furType",
+    "color",
+    "specialNotes"
+];
+
+// Danh sách trường nhân viên được phép cập nhật khi tiếp nhận
+const RECEPTION_FIELDS = [
+    "weight",
+    "furType",
+    "specialNotes"
+];
+
 // Xác định hồ sơ khách hàng từ tài khoản đang đăng nhập
 async function requireMyCustomer(userId, transaction) {
 
@@ -282,5 +301,134 @@ export function createCustomerPet(customerId, data) {
             data,
             transaction
         );
+    });
+}
+
+// Cập nhật hồ sơ thú cưng theo vai trò và phạm vi quyền truy cập
+export function updatePet(
+    user,
+    id,
+    changes,
+    reception = null
+) {
+
+    // Thực hiện kiểm tra và cập nhật trong cùng một giao dịch
+    return sequelize.transaction(async (transaction) => {
+
+        // Khởi tạo điều kiện tìm kiếm thú cưng
+        const where = {
+            id
+        };
+
+        // Xác định người thực hiện có phải nhân viên hay không
+        const isStaff = user.role === USER_ROLES.STAFF;
+
+        // Xác định danh sách trường được phép chỉnh sửa
+        const fields = isStaff
+            ? RECEPTION_FIELDS
+            : PET_EDIT_FIELDS;
+
+        // Ngăn cập nhật các trường nằm ngoài phạm vi được phép
+        for (const key of Object.keys(changes)) {
+            if (!fields.includes(key)) {
+                throw new AppError(
+                    "Có trường không được phép cập nhật.",
+                    HTTP_STATUS.UNPROCESSABLE_ENTITY
+                );
+            }
+        }
+
+        // Xác định quyền sở hữu khi khách hàng tự cập nhật thú cưng
+        if (user.role === USER_ROLES.CUSTOMER) {
+
+            // Tìm hồ sơ khách hàng từ tài khoản đăng nhập
+            const customer = await requireMyCustomer(
+                user.id,
+                transaction
+            );
+
+            // Chỉ cho phép cập nhật thú cưng thuộc khách hàng hiện tại
+            where.customerId = customer.id;
+        }
+
+        // Xác định quyền cập nhật của nhân viên đang tiếp nhận khách
+        else if (isStaff && reception) {
+
+            // Kiểm tra lượt tiếp nhận còn hiệu lực
+            reception.assertActive();
+
+            // Tìm và khóa chia sẻ hồ sơ khách hàng đang tiếp nhận
+            const customer = await petRepository.findCustomerForPet(
+                reception.customerId,
+                transaction
+            );
+
+            // Kiểm tra sự tồn tại của khách hàng
+            if (!customer) {
+                throw new AppError(
+                    "Không tìm thấy khách hàng.",
+                    HTTP_STATUS.NOT_FOUND
+                );
+            }
+
+            // Chỉ cho phép sửa thú cưng của khách đang tiếp nhận
+            where.customerId = customer.id;
+        }
+
+        // Chặn các vai trò không có quyền hoặc nhân viên thiếu lượt tiếp nhận
+        else if (user.role !== USER_ROLES.ADMIN) {
+            throw new AppError(
+                "Bạn không có quyền cập nhật hồ sơ này.",
+                HTTP_STATUS.FORBIDDEN
+            );
+        }
+
+        // Tìm và khóa hồ sơ thú cưng theo quyền truy cập
+        const pet = await petRepository.findPetForUpdate(
+            where,
+            transaction
+        );
+
+        // Không tiết lộ hồ sơ nằm ngoài phạm vi được phép
+        if (!pet) {
+            throw new AppError(
+                "Không tìm thấy hồ sơ thú cưng.",
+                HTTP_STATUS.NOT_FOUND
+            );
+        }
+
+        // Chỉ kiểm tra giống mới khi thực sự thay đổi giống thú cưng
+        if (
+            changes.breedId !== undefined &&
+            changes.breedId !== pet.breedId
+        ) {
+
+            // Kiểm tra giống và loại thú cưng mới đang hoạt động
+            await requireAvailableBreed(
+                changes.breedId,
+                transaction
+            );
+        }
+
+        // Kiểm tra lại lượt tiếp nhận sau khi chờ khóa dữ liệu
+        if (isStaff) {
+            reception.assertActive();
+        }
+
+        // Lưu những thay đổi của hồ sơ thú cưng
+        const result = await petRepository.savePetChanges(
+            pet,
+            changes,
+            fields,
+            transaction
+        );
+
+        // Hoàn tác nếu lượt tiếp nhận đã hết hiệu lực trong quá trình ghi
+        if (isStaff) {
+            reception.assertActive();
+        }
+
+        // Trả về thông tin sau khi cập nhật
+        return result;
     });
 }

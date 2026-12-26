@@ -74,7 +74,44 @@ export function rememberPetReception(req, customerId) {
     receptions.set(key, entry);
 }
 
-// Kiểm tra quyền tiếp nhận thú cưng của Admin và nhân viên
+// Lấy thông tin khách hàng đang được nhân viên tiếp nhận
+export function getStaffPetReception(req) {
+
+    // Xác định khóa tiếp nhận từ Access Token hiện tại
+    const key = getReceptionKey(req);
+
+    // Lấy thông tin tiếp nhận đã lưu
+    const entry = receptions.get(key);
+
+    // Kiểm tra lượt tiếp nhận còn hiệu lực hay không
+    function assertActive() {
+        if (
+            req.user.role !== USER_ROLES.STAFF ||
+            !entry ||
+            entry.staffId !== req.user.id ||
+            !Number.isSafeInteger(entry.customerId) ||
+            entry.customerId <= 0 ||
+            receptions.get(key) !== entry ||
+            Date.now() >= entry.expiresAt
+        ) {
+            throw new AppError(
+                "Vui lòng tra cứu lại khách hàng trước khi tiếp nhận thú cưng.",
+                HTTP_STATUS.FORBIDDEN
+            );
+        }
+    }
+
+    // Kiểm tra quyền tiếp nhận tại thời điểm nhận yêu cầu
+    assertActive();
+
+    // Trả về mã khách hàng và hàm kiểm tra lại hiệu lực tiếp nhận
+    return {
+        customerId: entry.customerId,
+        assertActive
+    };
+}
+
+// Kiểm tra quyền tiếp nhận trên các API có mã khách hàng ở đường dẫn
 export function requirePetReception(req, res, next) {
 
     // Admin được phép quản lý thú cưng của mọi khách hàng
@@ -82,19 +119,15 @@ export function requirePetReception(req, res, next) {
         return next();
     }
 
-    // Lấy thông tin tiếp nhận của nhân viên hiện tại
-    const entry = receptions.get(getReceptionKey(req));
+    // Lấy thông tin tiếp nhận hợp lệ của nhân viên
+    const reception = getStaffPetReception(req);
 
-    // Kiểm tra vai trò, tài khoản, mã khách hàng và thời hạn tiếp nhận
+    // Kiểm tra khách hàng trên đường dẫn có đúng người đang tiếp nhận
     if (
-        req.user.role !== USER_ROLES.STAFF ||
-        !entry ||
-        entry.staffId !== req.user.id ||
-        entry.customerId !== req.validated.params.customerId ||
-        Date.now() >= entry.expiresAt
+        reception.customerId !== req.validated.params.customerId
     ) {
         throw new AppError(
-            "Vui lòng tra cứu lại đúng khách hàng trước khi tiếp nhận thú cưng.",
+            "Khách hàng không khớp với lượt tiếp nhận hiện tại.",
             HTTP_STATUS.FORBIDDEN
         );
     }

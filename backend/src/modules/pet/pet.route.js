@@ -11,7 +11,8 @@ import {
     getPetsSchema,
     getPetByIdSchema,
     updatePetSchema,
-    updatePetReceptionSchema
+    updatePetReceptionSchema,
+    deletePetSchema
 } from "./pet.validation.js";
 
 import * as petController from "./pet.controller.js";
@@ -106,5 +107,22 @@ router.route("/:id/image")
     .delete(
         petController.deletePetImage
     );
+
+    // Admin và khách hàng được phép xóa mềm hồ sơ thú cưng
+router.delete(
+    "/:id",
+
+    // Kiểm tra vai trò được phép thực hiện
+    authorize(
+        USER_ROLES.ADMIN,
+        USER_ROLES.CUSTOMER
+    ),
+
+    // Kiểm tra dữ liệu đầu vào
+    validate(deletePetSchema),
+
+    // Xử lý yêu cầu xóa hồ sơ
+    petController.deletePet
+);
 
 export default router;

@@ -1,11 +1,14 @@
 import {
-    Customer,
     Pet,
+    Customer,
     Breed,
-    PetType
+    PetType,
+    Appointment
 } from "../../models/index.js";
 
 import { Op } from "sequelize";
+
+import { APPOINTMENT_STATUSES } from "../../models/appointment.model.js";
 
 // Tìm hồ sơ khách hàng theo mã tài khoản đang đăng nhập
 export function findCustomerByUserId(userId, transaction) {
@@ -525,4 +528,38 @@ export function updatePetImage(pet, image, transaction) {
             transaction
         }
     );
+}
+
+// Tìm một lịch hẹn chưa kết thúc của thú cưng
+export function findOpenAppointmentForPet(petId, transaction) {
+    return Appointment.findOne({
+        attributes: ["id"],
+
+        where: {
+            petId,
+
+            // Các trạng thái chưa cho phép xóa thú cưng
+            status: {
+                [Op.in]: [
+                    APPOINTMENT_STATUSES.PENDING,
+                    APPOINTMENT_STATUSES.CONFIRMED,
+                    APPOINTMENT_STATUSES.CHECKED_IN,
+                    APPOINTMENT_STATUSES.IN_PROGRESS,
+                    APPOINTMENT_STATUSES.READY_FOR_PICKUP
+                ]
+            }
+        },
+
+        transaction,
+
+        // Khóa bản ghi lịch hẹn trong quá trình kiểm tra
+        lock: true
+    });
+}
+
+// Xóa mềm hồ sơ thú cưng bằng cơ chế paranoid của Sequelize
+export function softDeletePet(pet, transaction) {
+    return pet.destroy({
+        transaction
+    });
 }

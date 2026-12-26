@@ -260,3 +260,23 @@ export async function deletePetImage(req, res) {
         data
     });
 }
+
+// Tiếp nhận yêu cầu xóa mềm hồ sơ thú cưng
+export async function deletePet(req, res) {
+    // Lấy mã thú cưng đã được validation
+    const { id } = req.validated.params;
+
+    // Thực hiện xóa theo quyền của tài khoản đăng nhập
+    const result = await petService.deletePet(
+        req.user,
+        id
+    );
+
+    // Không lưu bộ nhớ đệm dữ liệu cá nhân
+    res.set("Cache-Control", "no-store");
+
+    return sendSuccess(res, {
+        message: "Xóa hồ sơ thú cưng thành công.",
+        data: result
+    });
+}

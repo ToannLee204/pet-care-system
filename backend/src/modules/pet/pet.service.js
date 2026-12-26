@@ -512,42 +512,35 @@ async function cleanupPetImage(imagePath) {
     }
 }
 
-// Kiểm tra quyền và khóa hồ sơ thú cưng trước khi thay đổi ảnh
-async function lockPetForImage(user, id, transaction) {
+// Kiểm tra quyền sở hữu và khóa hồ sơ thú cưng trước khi thay đổi dữ liệu
+async function lockAccessiblePet(user, id, transaction) {
+    const where = { id };
 
-    // Khởi tạo điều kiện tìm kiếm theo mã thú cưng
-    const where = {
-        id
-    };
-
-    // Kiểm tra quyền sở hữu khi khách hàng thay đổi ảnh
+    // Khách hàng chỉ được thao tác trên thú cưng của mình
     if (user.role === USER_ROLES.CUSTOMER) {
-
-        // Tìm hồ sơ khách hàng liên kết với tài khoản đăng nhập
         const customer = await requireMyCustomer(
             user.id,
             transaction
         );
 
-        // Giới hạn hồ sơ theo đúng chủ sở hữu
         where.customerId = customer.id;
     }
 
-    // Từ chối các vai trò không có quyền quản lý ảnh
+    // Chỉ Admin được phép thao tác trên mọi hồ sơ thú cưng
     else if (user.role !== USER_ROLES.ADMIN) {
         throw new AppError(
-            "Bạn không có quyền thay đổi ảnh thú cưng.",
+            "Bạn không có quyền thao tác trên hồ sơ thú cưng.",
             HTTP_STATUS.FORBIDDEN
         );
     }
 
-    // Tìm và khóa hồ sơ thú cưng theo phạm vi được phép
+    // Tìm và khóa hồ sơ thú cưng trong transaction
     const pet = await petRepository.findPetForUpdate(
         where,
         transaction
     );
 
-    // Kiểm tra sự tồn tại và quyền truy cập hồ sơ
+    // Không tiết lộ thông tin thú cưng thuộc khách hàng khác
     if (!pet) {
         throw new AppError(
             "Không tìm thấy hồ sơ thú cưng.",
@@ -555,7 +548,6 @@ async function lockPetForImage(user, id, transaction) {
         );
     }
 
-    // Trả về đối tượng Sequelize đã khóa
     return pet;
 }
 
@@ -574,7 +566,7 @@ async function changePetImage(user, id, newImage) {
         await sequelize.transaction(async (transaction) => {
 
             // Kiểm tra lại quyền và khóa hồ sơ thú cưng
-            const pet = await lockPetForImage(
+            const pet = await lockAccessiblePet(
                 user,
                 id,
                 transaction
@@ -664,4 +656,44 @@ export function deletePetImage(user, id) {
         id,
         null
     );
+}
+
+// Xóa mềm hồ sơ thú cưng khi không còn lịch hẹn chưa kết thúc
+export async function deletePet(user, id) {
+    // Thực hiện kiểm tra và xóa trong cùng một transaction
+    return sequelize.transaction(async (transaction) => {
+
+        // Kiểm tra quyền sở hữu và khóa hồ sơ thú cưng
+        const pet = await lockAccessiblePet(
+            user,
+            id,
+            transaction
+        );
+
+        // Kiểm tra thú cưng còn lịch hẹn chưa kết thúc hay không
+        const appointment =
+            await petRepository.findOpenAppointmentForPet(
+                pet.id,
+                transaction
+            );
+
+        // Ngăn xóa thú cưng đang có lịch hẹn cần xử lý
+        if (appointment) {
+            throw new AppError(
+                "Không thể xóa thú cưng vì vẫn còn lịch hẹn chưa kết thúc.",
+                HTTP_STATUS.CONFLICT
+            );
+        }
+
+        // Xóa mềm và giữ nguyên dữ liệu lịch sử
+        await petRepository.softDeletePet(
+            pet,
+            transaction
+        );
+
+        // Trả về mã thú cưng đã xóa thành công
+        return {
+            id: pet.id
+        };
+    });
 }

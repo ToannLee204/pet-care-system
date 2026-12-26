@@ -275,3 +275,12 @@ export const updatePetReceptionSchema = z.object({
             error: "Vui lòng cung cấp ít nhất một thông tin tiếp nhận."
         })
 });
+
+// Kiểm tra dữ liệu đầu vào khi xóa hồ sơ thú cưng
+export const deletePetSchema = z.object({
+    params: petIdParamsSchema,
+
+    query: z.strictObject({}),
+
+    body: z.strictObject({}).optional()
+});

@@ -4,6 +4,7 @@ import authRoutes from "../modules/auth/auth.route.js";
 import userRoutes from "../modules/user/user.route.js";
 import customerRoutes from "../modules/customer/customer.route.js";
 import employeeRoutes from "../modules/employee/employee.route.js";
+import petTypeRoutes from "../modules/pet-type/pet-type.route.js";
 const router = express.Router();
 
 router.get("/health", (req, res) => {
@@ -22,4 +23,6 @@ router.use("/users", userRoutes);
 router.use("/customers", customerRoutes);
 // Đăng ký các API quản lý nhân viên
 router.use("/employees", employeeRoutes);
+// Đăng ký các API quản lý loại thú cưng
+router.use("/pet-types", petTypeRoutes);
 export default router;

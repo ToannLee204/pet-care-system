@@ -6,7 +6,10 @@ import { validate } from "../../middlewares/validate.middleware.js";
 
 import { USER_ROLES } from "../../constants/user.constant.js";
 
-import { getBreedOptionsSchema } from "./breed.validation.js";
+import {
+    getBreedOptionsSchema,
+    getBreedsSchema
+} from "./breed.validation.js";
 
 import * as breedController from "./breed.controller.js";
 
@@ -24,6 +27,15 @@ router.get(
     ),
     validate(getBreedOptionsSchema),
     breedController.getBreedOptions
+);
+
+// Lấy danh sách giống thú cưng dành riêng cho Admin
+router.get(
+    "/",
+    authenticate,
+    authorize(USER_ROLES.ADMIN),
+    validate(getBreedsSchema),
+    breedController.getBreeds
 );
 
 export default router;

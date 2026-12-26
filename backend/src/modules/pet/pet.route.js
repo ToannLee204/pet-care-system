@@ -16,6 +16,10 @@ import {
 
 import * as petController from "./pet.controller.js";
 
+import {
+    uploadSingleImage
+} from "../../middlewares/upload.middleware.js";
+
 // Khởi tạo router quản lý hồ sơ thú cưng
 const router = Router();
 
@@ -74,5 +78,33 @@ router.patch(
     validate(updatePetSchema),
     petController.updatePet
 );
+
+// Khai báo các chức năng quản lý ảnh đại diện của thú cưng
+router.route("/:id/image")
+
+    // Kiểm tra vai trò và mã thú cưng cho cả ba chức năng
+    .all(
+        authorize(
+            USER_ROLES.ADMIN,
+            USER_ROLES.CUSTOMER
+        ),
+        validate(getPetByIdSchema)
+    )
+
+    // Xem ảnh đại diện của thú cưng
+    .get(
+        petController.getPetImage
+    )
+
+    // Upload hoặc thay đổi ảnh đại diện của thú cưng
+    .patch(
+        uploadSingleImage("image"),
+        petController.updatePetImage
+    )
+
+    // Xóa ảnh đại diện của thú cưng
+    .delete(
+        petController.deletePetImage
+    );
 
 export default router;

@@ -511,3 +511,18 @@ export async function savePetChanges(
         }
     );
 }
+
+// Cập nhật đường dẫn ảnh đại diện của thú cưng
+export function updatePetImage(pet, image, transaction) {
+
+    // Chỉ cho phép cập nhật trường image
+    return pet.update(
+        {
+            image
+        },
+        {
+            fields: ["image"],
+            transaction
+        }
+    );
+}

@@ -191,3 +191,72 @@ export async function updatePetReception(req, res) {
         data: pet
     });
 }
+
+// Xử lý yêu cầu xem ảnh đại diện của thú cưng
+export async function getPetImage(req, res) {
+
+    // Không lưu bộ nhớ đệm đối với hình ảnh riêng tư
+    res.set("Cache-Control", "private, no-store");
+
+    // Lấy mã thú cưng đã được kiểm tra
+    const { id } = req.validated.params;
+
+    // Kiểm tra quyền truy cập và lấy nội dung ảnh
+    const buffer = await petService.getPetImage(
+        req.user,
+        id
+    );
+
+    // Trả trực tiếp nội dung ảnh WebP cho client
+    return res
+        .type("image/webp")
+        .send(buffer);
+}
+
+// Xử lý yêu cầu upload hoặc thay đổi ảnh thú cưng
+export async function updatePetImage(req, res) {
+
+    // Ngăn lưu bộ nhớ đệm đối với dữ liệu cá nhân
+    res.set("Cache-Control", "no-store");
+
+    // Lấy mã thú cưng đã được kiểm tra
+    const { id } = req.validated.params;
+
+    // Lấy dữ liệu ảnh từ middleware Multer
+    const buffer = req.file?.buffer;
+
+    // Gọi service xử lý và cập nhật ảnh thú cưng
+    const data = await petService.updatePetImage(
+        req.user,
+        id,
+        buffer
+    );
+
+    // Trả về thông tin ảnh sau khi cập nhật
+    return sendSuccess(res, {
+        message: "Cập nhật ảnh thú cưng thành công",
+        data
+    });
+}
+
+// Xử lý yêu cầu xóa ảnh đại diện của thú cưng
+export async function deletePetImage(req, res) {
+
+    // Ngăn lưu bộ nhớ đệm đối với dữ liệu cá nhân
+    res.set("Cache-Control", "no-store");
+
+    // Lấy mã thú cưng đã được kiểm tra
+    const { id } = req.validated.params;
+
+    // Gọi service xóa ảnh thú cưng
+    const data = await petService.deletePetImage(
+        req.user,
+        id
+    );
+
+    // Trả về kết quả sau khi xóa ảnh
+    return sendSuccess(res, {
+        message: "Xóa ảnh thú cưng thành công",
+        data
+    });
+}

@@ -17,6 +17,13 @@ import { phoneSchema } from "../../validations/phone.validation.js";
 
 import { USER_ROLES } from "../../constants/user.constant.js";
 
+import { readFile } from "node:fs/promises";
+
+import {
+    saveImage,
+    deleteImage
+} from "../../utils/image.util.js";
+
 // Danh sách trường Admin và chủ sở hữu được phép cập nhật
 const PET_EDIT_FIELDS = [
     "breedId",
@@ -35,6 +42,10 @@ const RECEPTION_FIELDS = [
     "furType",
     "specialNotes"
 ];
+
+// Kiểm tra đường dẫn ảnh WebP có tên file UUID do hệ thống tạo
+const PET_IMAGE_PATH =
+    /^\/uploads\/pets\/([a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}\.webp)$/i;
 
 // Xác định hồ sơ khách hàng từ tài khoản đang đăng nhập
 async function requireMyCustomer(userId, transaction) {
@@ -431,4 +442,226 @@ export function updatePet(
         // Trả về thông tin sau khi cập nhật
         return result;
     });
+}
+
+// Lấy nội dung ảnh thú cưng sau khi kiểm tra quyền truy cập
+export async function getPetImage(user, id) {
+
+    // Kiểm tra sự tồn tại của thú cưng và quyền sở hữu
+    const pet = await getPetById(user, id);
+
+    // Kiểm tra định dạng đường dẫn ảnh đang lưu trong database
+    const match = PET_IMAGE_PATH.exec(
+        pet.image ?? ""
+    );
+
+    // Từ chối khi thú cưng chưa có ảnh hoặc đường dẫn không hợp lệ
+    if (!match) {
+        throw new AppError(
+            "Không tìm thấy ảnh thú cưng.",
+            HTTP_STATUS.NOT_FOUND
+        );
+    }
+
+    // Xác định đường dẫn file ảnh từ vị trí của pet.service.js
+    const file = new URL(
+        "../../../uploads/pets/" + match[1],
+        import.meta.url
+    );
+
+    try {
+
+        // Đọc nội dung file ảnh trên ổ đĩa
+        return await readFile(file);
+
+    } catch (error) {
+
+        // Xử lý trường hợp file ảnh không còn tồn tại
+        if (error.code === "ENOENT") {
+            throw new AppError(
+                "Không tìm thấy ảnh thú cưng.",
+                HTTP_STATUS.NOT_FOUND
+            );
+        }
+
+        // Chuyển các lỗi hệ thống khác đến middleware xử lý lỗi chung
+        throw error;
+    }
+}
+
+// Dọn dẹp file ảnh thú cưng không còn được sử dụng
+async function cleanupPetImage(imagePath) {
+
+    // Bỏ qua nếu không có đường dẫn ảnh
+    if (!imagePath) {
+        return;
+    }
+
+    try {
+
+        // Xóa file ảnh trong đúng thư mục pets
+        await deleteImage("pets", imagePath);
+
+    } catch (error) {
+
+        // Ghi nhận lỗi dọn file và giữ nguyên kết quả giao dịch đã hoàn tất
+        console.warn(
+            "Chưa dọn được ảnh thú cưng:",
+            error.code ?? error.name
+        );
+    }
+}
+
+// Kiểm tra quyền và khóa hồ sơ thú cưng trước khi thay đổi ảnh
+async function lockPetForImage(user, id, transaction) {
+
+    // Khởi tạo điều kiện tìm kiếm theo mã thú cưng
+    const where = {
+        id
+    };
+
+    // Kiểm tra quyền sở hữu khi khách hàng thay đổi ảnh
+    if (user.role === USER_ROLES.CUSTOMER) {
+
+        // Tìm hồ sơ khách hàng liên kết với tài khoản đăng nhập
+        const customer = await requireMyCustomer(
+            user.id,
+            transaction
+        );
+
+        // Giới hạn hồ sơ theo đúng chủ sở hữu
+        where.customerId = customer.id;
+    }
+
+    // Từ chối các vai trò không có quyền quản lý ảnh
+    else if (user.role !== USER_ROLES.ADMIN) {
+        throw new AppError(
+            "Bạn không có quyền thay đổi ảnh thú cưng.",
+            HTTP_STATUS.FORBIDDEN
+        );
+    }
+
+    // Tìm và khóa hồ sơ thú cưng theo phạm vi được phép
+    const pet = await petRepository.findPetForUpdate(
+        where,
+        transaction
+    );
+
+    // Kiểm tra sự tồn tại và quyền truy cập hồ sơ
+    if (!pet) {
+        throw new AppError(
+            "Không tìm thấy hồ sơ thú cưng.",
+            HTTP_STATUS.NOT_FOUND
+        );
+    }
+
+    // Trả về đối tượng Sequelize đã khóa
+    return pet;
+}
+
+// Đồng bộ đường dẫn ảnh thú cưng trong database và hệ thống tệp
+async function changePetImage(user, id, newImage) {
+
+    // Lưu đường dẫn ảnh cũ để dọn dẹp sau khi commit
+    let oldImage = null;
+
+    // Đánh dấu quá trình xử lý trong transaction đã hoàn tất hay chưa
+    let readyToCommit = false;
+
+    try {
+
+        // Thực hiện cập nhật ảnh trong một giao dịch
+        await sequelize.transaction(async (transaction) => {
+
+            // Kiểm tra lại quyền và khóa hồ sơ thú cưng
+            const pet = await lockPetForImage(
+                user,
+                id,
+                transaction
+            );
+
+            // Lấy đường dẫn ảnh hiện tại sau khi khóa bản ghi
+            oldImage = pet.image;
+
+            // Chỉ cập nhật khi đường dẫn ảnh thay đổi
+            if (oldImage !== newImage) {
+                await petRepository.updatePetImage(
+                    pet,
+                    newImage,
+                    transaction
+                );
+            }
+
+            // Đánh dấu các thao tác trong giao dịch đã hoàn tất
+            readyToCommit = true;
+        });
+
+    } catch (error) {
+
+        // Dọn ảnh mới nếu lỗi xảy ra trước khi bắt đầu commit
+        if (!readyToCommit) {
+            await cleanupPetImage(newImage);
+        }
+
+        // Giữ lại ảnh nếu chưa xác định được kết quả commit
+        else {
+            console.warn(
+                "Cần kiểm tra lại ảnh của thú cưng có ID",
+                id
+            );
+        }
+
+        // Chuyển lỗi ban đầu đến middleware xử lý lỗi chung
+        throw error;
+    }
+
+    // Chỉ xóa ảnh cũ sau khi database cập nhật thành công
+    if (oldImage !== newImage) {
+        await cleanupPetImage(oldImage);
+    }
+
+    // Trả về thông tin ảnh hiện tại của thú cưng
+    return {
+        id,
+        image: newImage
+    };
+}
+
+// Upload hoặc thay đổi ảnh đại diện của thú cưng
+export async function updatePetImage(user, id, buffer) {
+
+    // Kiểm tra người dùng đã cung cấp dữ liệu ảnh hay chưa
+    if (!Buffer.isBuffer(buffer) || buffer.length === 0) {
+        throw new AppError(
+            "Vui lòng chọn một ảnh thú cưng.",
+            HTTP_STATUS.UNPROCESSABLE_ENTITY
+        );
+    }
+
+    // Kiểm tra quyền truy cập trước khi xử lý và lưu ảnh
+    await getPetById(user, id);
+
+    // Xử lý ảnh bằng Sharp và lưu vào thư mục pets
+    const newImage = await saveImage(
+        "pets",
+        buffer
+    );
+
+    // Cập nhật đường dẫn ảnh và dọn dẹp ảnh cũ
+    return changePetImage(
+        user,
+        id,
+        newImage
+    );
+}
+
+// Xóa ảnh đại diện và giữ nguyên hồ sơ thú cưng
+export function deletePetImage(user, id) {
+
+    // Cập nhật đường dẫn ảnh thành NULL và dọn file cũ
+    return changePetImage(
+        user,
+        id,
+        null
+    );
 }

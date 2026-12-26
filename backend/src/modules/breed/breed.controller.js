@@ -1,5 +1,5 @@
 import * as breedService from "./breed.service.js";
-
+import { HTTP_STATUS } from "../../constants/http-status.constant.js";
 import { sendSuccess } from "../../utils/api-response.util.js";
 
 // Xử lý yêu cầu lấy danh sách giống theo loại thú cưng
@@ -39,5 +39,60 @@ export async function getBreeds(req, res) {
         message: "Lấy danh sách giống thú cưng thành công",
         data,
         pagination
+    });
+}
+
+// Xử lý yêu cầu thêm mới giống thú cưng
+export async function createBreed(req, res) {
+
+    // Lấy thông tin giống đã được kiểm tra
+    const data = req.validated.body;
+
+    // Gọi service tạo giống thú cưng
+    const breed = await breedService.createBreed(data);
+
+    // Trả về thông tin giống vừa tạo
+    return sendSuccess(res, {
+        statusCode: HTTP_STATUS.CREATED,
+        message: "Thêm giống thú cưng thành công",
+        data: breed
+    });
+}
+
+// Xử lý yêu cầu cập nhật thông tin giống thú cưng
+export async function updateBreed(req, res) {
+
+    // Lấy mã giống và dữ liệu cập nhật đã được kiểm tra
+    const { params, body } = req.validated;
+
+    // Gọi service cập nhật thông tin giống
+    const breed = await breedService.updateBreed(
+        params.id,
+        body
+    );
+
+    // Trả về thông tin giống sau khi cập nhật
+    return sendSuccess(res, {
+        message: "Cập nhật giống thú cưng thành công",
+        data: breed
+    });
+}
+
+// Xử lý yêu cầu thay đổi trạng thái hoạt động của giống thú cưng
+export async function changeBreedStatus(req, res) {
+
+    // Lấy mã giống và trạng thái mới
+    const { params, body } = req.validated;
+
+    // Gọi service thay đổi trạng thái giống
+    const breed = await breedService.changeBreedStatus(
+        params.id,
+        body.status
+    );
+
+    // Trả về thông tin giống sau khi thay đổi trạng thái
+    return sendSuccess(res, {
+        message: "Cập nhật trạng thái giống thú cưng thành công",
+        data: breed
     });
 }

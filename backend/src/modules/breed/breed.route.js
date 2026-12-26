@@ -8,7 +8,10 @@ import { USER_ROLES } from "../../constants/user.constant.js";
 
 import {
     getBreedOptionsSchema,
-    getBreedsSchema
+    getBreedsSchema,
+    createBreedSchema,
+    updateBreedSchema,
+    changeBreedStatusSchema
 } from "./breed.validation.js";
 
 import * as breedController from "./breed.controller.js";
@@ -36,6 +39,33 @@ router.get(
     authorize(USER_ROLES.ADMIN),
     validate(getBreedsSchema),
     breedController.getBreeds
+);
+
+// Thêm mới giống thú cưng
+router.post(
+    "/",
+    authenticate,
+    authorize(USER_ROLES.ADMIN),
+    validate(createBreedSchema),
+    breedController.createBreed
+);
+
+// Cập nhật thông tin giống thú cưng
+router.patch(
+    "/:id",
+    authenticate,
+    authorize(USER_ROLES.ADMIN),
+    validate(updateBreedSchema),
+    breedController.updateBreed
+);
+
+// Thay đổi trạng thái hoạt động của giống thú cưng
+router.patch(
+    "/:id/status",
+    authenticate,
+    authorize(USER_ROLES.ADMIN),
+    validate(changeBreedStatusSchema),
+    breedController.changeBreedStatus
 );
 
 export default router;

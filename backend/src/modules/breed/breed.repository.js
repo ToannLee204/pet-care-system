@@ -1,4 +1,4 @@
-import { PetType, Breed } from "../../models/index.js";
+import { PetType, Breed, Pet } from "../../models/index.js";
 import { Op } from "sequelize";
 import { PET_TYPE_STATUSES } from "../../constants/pet-type.constant.js";
 import { BREED_STATUSES } from "../../constants/breed.constant.js";
@@ -120,6 +120,58 @@ export function findBreeds({
 
         // Xác định vị trí bắt đầu lấy dữ liệu
         offset
+    });
+}
+
+// Tìm và khóa loại thú cưng để kiểm tra trạng thái trước khi ghi dữ liệu
+export function findPetTypeForUpdate(id, transaction) {
+    return PetType.findByPk(id, {
+        attributes: [
+            "id",
+            "status"
+        ],
+        transaction,
+        lock: true
+    });
+}
+
+// Tìm và khóa giống thú cưng cần cập nhật
+export function findBreedForUpdate(id, transaction) {
+    return Breed.findByPk(id, {
+        transaction,
+        lock: true
+    });
+}
+
+// Kiểm tra giống đã được sử dụng trong hồ sơ thú cưng hay chưa
+export function findPetByBreedId(breedId, transaction) {
+    return Pet.findOne({
+
+        // Chỉ cần lấy ID để xác định sự tồn tại
+        attributes: ["id"],
+
+        where: {
+            breedId
+        },
+
+        // Kiểm tra cả những hồ sơ thú cưng đã bị xóa mềm
+        paranoid: false,
+
+        transaction
+    });
+}
+
+// Tạo mới giống thú cưng trong cơ sở dữ liệu
+export function createBreed(data, transaction) {
+    return Breed.create(data, {
+        transaction
+    });
+}
+
+// Cập nhật các trường thông tin của giống thú cưng
+export function updateBreed(breed, changes, transaction) {
+    return breed.update(changes, {
+        transaction
     });
 }
 

@@ -240,3 +240,14 @@ export const getPetByIdSchema = z.object({
     // Không cho phép truyền thêm tham số truy vấn
     query: z.strictObject({})
 });
+
+// Kiểm tra dữ liệu khi xem danh sách thú cưng của khách đang tiếp nhận
+export const getCustomerPetsSchema = z.object({
+
+    // Kiểm tra mã khách hàng trên đường dẫn
+    params: petOwnerParamsSchema,
+
+    // Không cho phép truyền thêm tham số truy vấn
+    query: z.strictObject({})
+});
+

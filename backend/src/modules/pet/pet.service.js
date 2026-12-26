@@ -80,38 +80,49 @@ async function requireAvailableBreed(breedId, transaction) {
     }
 }
 
+// Kiểm tra giống và tạo hồ sơ thú cưng cho khách hàng đã được xác định
+async function savePetForCustomer(customerId, data, transaction) {
+
+    // Kiểm tra giống và loại thú cưng đang hoạt động
+    await requireAvailableBreed(
+        data.breedId,
+        transaction
+    );
+
+    // Tạo hồ sơ thú cưng thuộc đúng khách hàng
+    const pet = await petRepository.createPet(
+        customerId,
+        data,
+        transaction
+    );
+
+    // Trả về thông tin tóm tắt của thú cưng vừa tạo
+    return {
+        id: pet.id,
+        customerId: pet.customerId,
+        breedId: pet.breedId,
+        name: pet.name
+    };
+}
+
 // Tạo hồ sơ thú cưng cho khách hàng đang đăng nhập
 export function createMyPet(userId, data) {
 
-    // Thực hiện kiểm tra và tạo hồ sơ trong cùng một giao dịch
+    // Xác định chủ sở hữu và tạo hồ sơ trong cùng một giao dịch
     return sequelize.transaction(async (transaction) => {
 
-        // Xác định hồ sơ khách hàng từ tài khoản đăng nhập
+        // Tìm hồ sơ khách hàng từ tài khoản đăng nhập
         const customer = await requireMyCustomer(
             userId,
             transaction
         );
 
-        // Kiểm tra giống và loại thú cưng đang hoạt động
-        await requireAvailableBreed(
-            data.breedId,
-            transaction
-        );
-
-        // Tạo hồ sơ thú cưng thuộc đúng khách hàng
-        const pet = await petRepository.createPet(
+        // Gọi hàm dùng chung để tạo thú cưng
+        return savePetForCustomer(
             customer.id,
             data,
             transaction
         );
-
-        // Trả về thông tin tóm tắt của thú cưng vừa tạo
-        return {
-            id: pet.id,
-            customerId: pet.customerId,
-            breedId: pet.breedId,
-            name: pet.name
-        };
     });
 }
 
@@ -223,4 +234,53 @@ export async function getPetById(user, id) {
 
     // Trả về thông tin chi tiết thú cưng
     return pet;
+}
+
+// Lấy danh sách thú cưng của khách hàng đã được kiểm tra quyền tiếp nhận
+export async function getCustomerPets(customerId) {
+
+    // Tìm khách hàng và danh sách thú cưng tương ứng
+    const customer = await petRepository.findCustomerWithPets(
+        customerId
+    );
+
+    // Kiểm tra sự tồn tại của hồ sơ khách hàng
+    if (!customer) {
+        throw new AppError(
+            "Không tìm thấy khách hàng.",
+            HTTP_STATUS.NOT_FOUND
+        );
+    }
+
+    // Trả về danh sách thú cưng thuộc khách hàng
+    return customer.pets;
+}
+
+// Thêm thú cưng cho khách hàng tại quầy hoặc qua điện thoại
+export function createCustomerPet(customerId, data) {
+
+    // Kiểm tra khách hàng và tạo hồ sơ trong cùng một giao dịch
+    return sequelize.transaction(async (transaction) => {
+
+        // Tìm và khóa hồ sơ khách hàng cần thêm thú cưng
+        const customer = await petRepository.findCustomerForPet(
+            customerId,
+            transaction
+        );
+
+        // Kiểm tra sự tồn tại của hồ sơ khách hàng
+        if (!customer) {
+            throw new AppError(
+                "Không tìm thấy khách hàng.",
+                HTTP_STATUS.NOT_FOUND
+            );
+        }
+
+        // Gọi hàm dùng chung để kiểm tra giống và tạo thú cưng
+        return savePetForCustomer(
+            customer.id,
+            data,
+            transaction
+        );
+    });
 }

@@ -1,6 +1,9 @@
 import { sendSuccess } from "../../utils/api-response.util.js";
 import * as customerService from "./customer.service.js";
 import { HTTP_STATUS } from "../../constants/http-status.constant.js";
+import {
+    rememberPetReception
+} from "../../middlewares/pet-reception.middleware.js";
 
 //
 export async function lookupCustomer(req, res) {
@@ -9,6 +12,9 @@ export async function lookupCustomer(req, res) {
     const customer = await customerService.lookupCustomer(
         req.validated.query.phone
     );
+
+    // Ghi nhận khách hàng vừa được nhân viên tra cứu thành công
+    rememberPetReception(req, customer.id);
 
     return sendSuccess(res, {
         message: "Tra cứu khách hàng thành công",
@@ -23,6 +29,9 @@ export async function createCustomer(req, res) {
     const customer = await customerService.createCustomer(
         req.validated.body
     );
+
+    // Ghi nhận khách hàng vừa được nhân viên tạo tại quầy
+    rememberPetReception(req, customer.id);
 
     return sendSuccess(res, {
         statusCode: HTTP_STATUS.CREATED,

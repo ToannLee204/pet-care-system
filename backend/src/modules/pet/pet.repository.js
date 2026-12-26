@@ -404,3 +404,65 @@ export function findPetByIdForAdmin(id) {
         ]
     });
 }
+
+// Tìm và khóa chia sẻ hồ sơ khách hàng trước khi tạo thú cưng
+export function findCustomerForPet(customerId, transaction) {
+    return Customer.findByPk(customerId, {
+
+        // Chỉ lấy mã hồ sơ khách hàng
+        attributes: ["id"],
+
+        transaction,
+
+        // Giữ trạng thái hồ sơ khách hàng trong quá trình tạo thú cưng
+        lock: transaction.LOCK.SHARE
+    });
+}
+
+// Lấy hồ sơ khách hàng và danh sách thú cưng phục vụ tiếp nhận tại quầy
+export function findCustomerWithPets(customerId) {
+    return Customer.findByPk(customerId, {
+
+        // Chỉ lấy mã hồ sơ khách hàng
+        attributes: ["id"],
+
+        include: [
+            {
+                model: Pet,
+                as: "pets",
+
+                // Giữ lại khách hàng kể cả khi chưa có thú cưng
+                required: false,
+
+                // Lấy các thông tin cần thiết để nhận diện và chăm sóc
+                attributes: [
+                    "id",
+                    "name",
+                    "gender",
+                    "color",
+                    "weight",
+                    "furType",
+                    "breedId",
+                    "specialNotes"
+                ],
+
+                // Lấy thông tin giống và loại thú cưng
+                include: [
+                    includeBreedForDetail()
+                ]
+            }
+        ],
+
+        // Hiển thị thú cưng được thêm gần nhất lên đầu
+        order: [
+            [
+                {
+                    model: Pet,
+                    as: "pets"
+                },
+                "id",
+                "DESC"
+            ]
+        ]
+    });
+}

@@ -93,3 +93,47 @@ export async function getPetById(req, res) {
         data: pet
     });
 }
+
+// Xử lý yêu cầu xem danh sách thú cưng của khách hàng đang tiếp nhận
+export async function getCustomerPets(req, res) {
+
+    // Ngăn lưu bộ nhớ đệm đối với dữ liệu cá nhân
+    res.set("Cache-Control", "no-store");
+
+    // Lấy mã khách hàng đã được kiểm tra
+    const { customerId } = req.validated.params;
+
+    // Gọi service lấy danh sách thú cưng của khách hàng
+    const pets = await petService.getCustomerPets(
+        customerId
+    );
+
+    // Trả về danh sách thú cưng
+    return sendSuccess(res, {
+        message: "Lấy danh sách thú cưng của khách hàng thành công",
+        data: pets
+    });
+}
+
+// Xử lý yêu cầu thêm thú cưng cho khách hàng tại quầy hoặc qua điện thoại
+export async function createCustomerPet(req, res) {
+
+    // Ngăn lưu bộ nhớ đệm đối với dữ liệu cá nhân
+    res.set("Cache-Control", "no-store");
+
+    // Lấy mã khách hàng và thông tin thú cưng đã được kiểm tra
+    const { params, body } = req.validated;
+
+    // Gọi service tạo hồ sơ thú cưng
+    const pet = await petService.createCustomerPet(
+        params.customerId,
+        body
+    );
+
+    // Trả về thông tin thú cưng vừa tạo
+    return sendSuccess(res, {
+        statusCode: HTTP_STATUS.CREATED,
+        message: "Thêm thú cưng cho khách hàng thành công",
+        data: pet
+    });
+}

@@ -13,6 +13,17 @@ import {
     updateMyProfileSchema,
 } from "./customer.validation.js";
 
+import * as petController from "../pet/pet.controller.js";
+
+import {
+    getCustomerPetsSchema,
+    createCustomerPetSchema
+} from "../pet/pet.validation.js";
+
+import {
+    requirePetReception
+} from "../../middlewares/pet-reception.middleware.js";
+
 const router = Router();
 
 // Yêu cầu đăng nhập đối với toàn bộ API của module Customer
@@ -39,6 +50,30 @@ router.get(
     authorize(USER_ROLES.ADMIN),
     validate(getCustomersSchema),
     customerController.getCustomers
+);
+
+// Admin và nhân viên xem danh sách thú cưng của khách hàng đang tiếp nhận
+router.get(
+    "/:customerId/pets",
+    authorize(
+        USER_ROLES.ADMIN,
+        USER_ROLES.STAFF
+    ),
+    validate(getCustomerPetsSchema),
+    requirePetReception,
+    petController.getCustomerPets
+);
+
+// Admin và nhân viên thêm thú cưng cho khách hàng đang tiếp nhận
+router.post(
+    "/:customerId/pets",
+    authorize(
+        USER_ROLES.ADMIN,
+        USER_ROLES.STAFF
+    ),
+    validate(createCustomerPetSchema),
+    requirePetReception,
+    petController.createCustomerPet
 );
 
 // Chỉ Admin được xem chi tiết hồ sơ khách hàng theo ID

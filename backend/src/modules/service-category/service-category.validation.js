@@ -1,5 +1,7 @@
 import { z } from "zod";
-
+import {
+    paginationQuerySchema
+} from "../../validations/pagination.validation.js";
 import {
     SERVICE_CATEGORY_STATUSES
 } from "../../constants/service-category.constant.js";
@@ -45,4 +47,29 @@ export const changeServiceCategoryStatusSchema = z.object({
             error: "Trạng thái danh mục không hợp lệ"
         })
     })
+});
+
+// Kiểm tra phân trang và bộ lọc danh mục dịch vụ.
+export const getServiceCategoriesSchema = z.object({
+    query: paginationQuerySchema.extend({
+        search: z.string()
+            .trim()
+            .max(
+                150,
+                "Từ khóa tìm kiếm tối đa 150 ký tự"
+            )
+            .optional(),
+
+        status: z.enum(SERVICE_CATEGORY_STATUSES, {
+            error: "Trạng thái danh mục không hợp lệ"
+        })
+            .optional()
+    }).strict()
+});
+
+// Kiểm tra ID và từ chối bộ lọc khi xem chi tiết danh mục.
+export const getServiceCategoryByIdSchema = z.object({
+    params: idParamsSchema,
+
+    query: z.strictObject({})
 });

@@ -7,6 +7,7 @@ import employeeRoutes from "../modules/employee/employee.route.js";
 import petTypeRoutes from "../modules/pet-type/pet-type.route.js";
 import breedRoutes from "../modules/breed/breed.route.js";
 import petRoutes from "../modules/pet/pet.route.js";
+import serviceCategoryRoutes from "../modules/service-category/service-category.route.js";
 const router = express.Router();
 
 router.get("/health", (req, res) => {
@@ -31,4 +32,9 @@ router.use("/pet-types", petTypeRoutes);
 router.use("/breeds", breedRoutes);
 // Đăng ký các API quản lý hồ sơ thú cưng
 router.use("/pets", petRoutes);
+// Quản lý danh mục dịch vụ.
+router.use(
+    "/service-categories",
+    serviceCategoryRoutes
+);
 export default router;

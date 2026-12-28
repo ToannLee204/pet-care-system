@@ -6,8 +6,13 @@ import {
 } from "sequelize";
 
 import {
-    ServiceCategory
+    ServiceCategory,
+    Service
 } from "../../models/index.js";
+
+import {
+    SERVICE_CATEGORY_STATUSES
+} from "../../constants/service-category.constant.js";
 
 // Tạo danh mục dịch vụ, sử dụng trạng thái mặc định của Model.
 export function createCategory({ name, description }) {
@@ -79,5 +84,78 @@ export function updateCategory(
             "description"
         ],
         transaction
+    });
+}
+
+// Chỉ cập nhật trạng thái hoạt động của danh mục.
+export function updateCategoryStatus(
+    category,
+    status,
+    transaction
+) {
+    return category.update(
+        {
+            status
+        },
+        {
+            fields: ["status"],
+            transaction
+        }
+    );
+}
+
+// Chỉ cập nhật đường dẫn ảnh do hệ thống tạo.
+export function updateCategoryImage(
+    category,
+    image,
+    transaction
+) {
+    return category.update(
+        {
+            image
+        },
+        {
+            fields: ["image"],
+            transaction
+        }
+    );
+}
+
+// Tìm một dịch vụ hoặc combo chưa xóa mềm thuộc danh mục.
+export function findLinkedService(
+    categoryId,
+    transaction
+) {
+    return Service.findOne({
+        attributes: ["id"],
+
+        where: {
+            categoryId
+        },
+
+        transaction,
+        lock: true
+    });
+}
+
+// Xóa mềm danh mục theo cấu hình paranoid của Model.
+export function softDeleteCategory(
+    category,
+    transaction
+) {
+    return category.destroy({
+        transaction
+    });
+}
+
+// Tìm danh mục đang hoạt động và đang sử dụng ảnh được yêu cầu.
+export function findPublicCategoryByImage(image) {
+    return ServiceCategory.findOne({
+        attributes: ["id"],
+
+        where: {
+            image,
+            status: SERVICE_CATEGORY_STATUSES.ACTIVE
+        }
     });
 }

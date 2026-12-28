@@ -9,6 +9,10 @@ import { notFoundHandler } from "./middlewares/not-found.middleware.js";
 
 import { fileURLToPath } from "node:url";
 
+import {
+    serveCategoryImage
+} from "./modules/service-category/service-category.controller.js";
+
 const app = express();
 
 // Cấu hình CORS
@@ -44,6 +48,12 @@ app.get("/", (req, res) => {
         version: "1.0.0",
     });
 });
+
+// Phục vụ ảnh của danh mục dịch vụ đang hoạt động.
+app.get(
+    "/uploads/service-categories/:fileName",
+    serveCategoryImage
+);
 
 // Đăng ký routes
 app.use("/api/v1", routes);

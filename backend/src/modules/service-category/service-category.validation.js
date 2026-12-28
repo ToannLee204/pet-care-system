@@ -73,3 +73,13 @@ export const getServiceCategoryByIdSchema = z.object({
 
     query: z.strictObject({})
 });
+
+// Kiểm tra ID, query và body khi xóa ảnh hoặc xóa mềm danh mục.
+export const deleteServiceCategorySchema = z.object({
+    params: idParamsSchema,
+
+    query: z.strictObject({}),
+
+    body: z.strictObject({})
+        .optional()
+});

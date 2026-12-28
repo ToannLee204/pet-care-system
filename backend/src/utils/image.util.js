@@ -20,6 +20,7 @@ const folders = [
     "services",
     "combos",
     "care",
+    "service-categories",
 ];
 
 // Xác định thư mục lưu ảnh

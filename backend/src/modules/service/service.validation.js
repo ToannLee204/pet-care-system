@@ -33,3 +33,23 @@ export const serviceStatusSchema = z.enum(
         error: "Trạng thái dịch vụ không hợp lệ"
     }
 );
+
+// Kiểm tra dữ liệu tạo dịch vụ đơn.
+export const createServiceSchema = z.object({
+    body: z.strictObject({
+        ...serviceFields,
+
+        // Chỉ cho phép tạo dịch vụ đơn ở bước hiện tại.
+        serviceType: z.literal(SERVICE_TYPES.SINGLE, {
+            error: "Loại dịch vụ phải là SINGLE"
+        }),
+
+        // Kiểm tra giới hạn lưu trữ của cột TEXT trong MySQL.
+        description: serviceFields.description.refine(
+            value =>
+                value == null ||
+                Buffer.byteLength(value, "utf8") <= 65535,
+            "Mô tả vượt giới hạn 65.535 byte của cột TEXT"
+        )
+    })
+});

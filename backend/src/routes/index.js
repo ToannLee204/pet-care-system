@@ -8,6 +8,7 @@ import petTypeRoutes from "../modules/pet-type/pet-type.route.js";
 import breedRoutes from "../modules/breed/breed.route.js";
 import petRoutes from "../modules/pet/pet.route.js";
 import serviceCategoryRoutes from "../modules/service-category/service-category.route.js";
+import serviceRoutes from "../modules/service/service.route.js";
 const router = express.Router();
 
 router.get("/health", (req, res) => {
@@ -36,5 +37,10 @@ router.use("/pets", petRoutes);
 router.use(
     "/service-categories",
     serviceCategoryRoutes
+);
+// Quản lý dịch vụ đơn và combo.
+router.use(
+    "/services",
+    serviceRoutes
 );
 export default router;

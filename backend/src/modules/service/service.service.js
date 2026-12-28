@@ -3,6 +3,11 @@ import {
 } from "../../models/index.js";
 
 import {
+    getPaginationOptions,
+    buildPagination
+} from "../../utils/pagination.util.js";
+
+import {
     AppError
 } from "../../errors/app.error.js";
 
@@ -68,4 +73,44 @@ export function createService(body) {
             transaction
         );
     });
+}
+
+// Lấy danh sách dịch vụ và tính số trang sau khi lọc.
+export async function getServices(query) {
+    // Tính limit và offset từ thông tin phân trang.
+    const options = getPaginationOptions(query);
+
+    // Truy vấn danh sách và tổng số dịch vụ phù hợp.
+    const {
+        rows,
+        count
+    } = await serviceRepository.findServices(
+        query,
+        options
+    );
+
+    return {
+        data: rows,
+        pagination: buildPagination(
+            query,
+            count
+        )
+    };
+}
+
+// Lấy thông tin chi tiết của một dịch vụ hoặc combo.
+export async function getServiceById(id) {
+    const item = await serviceRepository.findServiceById(
+        id
+    );
+
+    // Từ chối dịch vụ không tồn tại hoặc đã bị xóa mềm.
+    if (!item) {
+        throw new AppError(
+            "Không tìm thấy dịch vụ",
+            HTTP_STATUS.NOT_FOUND
+        );
+    }
+
+    return item;
 }

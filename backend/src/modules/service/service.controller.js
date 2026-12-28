@@ -20,3 +20,31 @@ export async function createService(req, res) {
         data
     });
 }
+
+// Trả danh sách dịch vụ và thông tin phân trang.
+export async function getServices(req, res) {
+    const {
+        data,
+        pagination
+    } = await service.getServices(
+        req.validated.query
+    );
+
+    return sendSuccess(res, {
+        message: "Lấy danh sách dịch vụ thành công",
+        data,
+        pagination
+    });
+}
+
+// Trả thông tin chi tiết một dịch vụ hoặc combo.
+export async function getServiceById(req, res) {
+    const data = await service.getServiceById(
+        req.validated.params.id
+    );
+
+    return sendSuccess(res, {
+        message: "Lấy chi tiết dịch vụ thành công",
+        data
+    });
+}

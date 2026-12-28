@@ -33,4 +33,22 @@ router.post(
     controller.createService
 );
 
+// SV02 - Admin xem danh sách, tìm kiếm, lọc và phân trang dịch vụ.
+router.get(
+    "/",
+    authenticate,
+    authorize(USER_ROLES.ADMIN),
+    validate(schema.getServicesSchema),
+    controller.getServices
+);
+
+// SV03 - Admin xem thông tin chi tiết dịch vụ hoặc combo.
+router.get(
+    "/:id",
+    authenticate,
+    authorize(USER_ROLES.ADMIN),
+    validate(schema.getServiceByIdSchema),
+    controller.getServiceById
+);
+
 export default router;

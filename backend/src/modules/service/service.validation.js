@@ -7,8 +7,14 @@ import {
 
 import {
     idSchema,
+    pathIdSchema,
+    idParamsSchema,
     nameSchema
 } from "../../validations/service-common.validation.js";
+
+import {
+    paginationQuerySchema
+} from "../../validations/pagination.validation.js";
 
 // Khai báo các trường dùng chung của dịch vụ đơn và combo.
 export const serviceFields = {
@@ -52,4 +58,32 @@ export const createServiceSchema = z.object({
             "Mô tả vượt giới hạn 65.535 byte của cột TEXT"
         )
     })
+});
+
+// Kiểm tra phân trang và các bộ lọc của danh sách dịch vụ.
+export const getServicesSchema = z.object({
+    query: paginationQuerySchema.extend({
+        search: z.string()
+            .trim()
+            .max(
+                200,
+                "Từ khóa tối đa 200 ký tự"
+            )
+            .optional(),
+
+        categoryId: pathIdSchema.optional(),
+
+        serviceType: serviceFields.serviceType.optional(),
+
+        status: serviceStatusSchema.optional(),
+
+        petTypeId: pathIdSchema.optional()
+    }).strict()
+});
+
+// Kiểm tra ID khi xem chi tiết dịch vụ.
+export const getServiceByIdSchema = z.object({
+    params: idParamsSchema,
+
+    query: z.strictObject({})
 });

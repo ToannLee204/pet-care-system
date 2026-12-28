@@ -51,4 +51,31 @@ router.get(
     controller.getServiceById
 );
 
+// SV04 - Admin cập nhật thông tin dịch vụ.
+router.patch(
+    "/:id",
+    authenticate,
+    authorize(USER_ROLES.ADMIN),
+    validate(schema.updateServiceSchema),
+    controller.updateService
+);
+
+// SV05 - Admin thay đổi trạng thái dịch vụ.
+router.patch(
+    "/:id/status",
+    authenticate,
+    authorize(USER_ROLES.ADMIN),
+    validate(schema.changeServiceStatusSchema),
+    controller.changeServiceStatus
+);
+
+// SV08 - Admin xóa mềm dịch vụ.
+router.delete(
+    "/:id",
+    authenticate,
+    authorize(USER_ROLES.ADMIN),
+    validate(schema.deleteServiceSchema),
+    controller.deleteService
+);
+
 export default router;

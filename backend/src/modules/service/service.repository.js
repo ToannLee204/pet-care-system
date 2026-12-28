@@ -1,5 +1,7 @@
 import {
-    Service
+    Service,
+    ComboService,
+    AppointmentDetail
 } from "../../models/index.js";
 
 import {
@@ -206,5 +208,135 @@ export function findServiceById(id) {
                 ]
             }
         ]
+    });
+}
+
+// Tìm và khóa dịch vụ chưa xóa mềm trước khi thay đổi dữ liệu.
+export function findServiceForUpdate(
+    id,
+    transaction
+) {
+    return Service.findByPk(id, {
+        transaction,
+        lock: true
+    });
+}
+
+// Chỉ cập nhật danh mục, tên và mô tả của dịch vụ.
+export function updateService(
+    item,
+    changes,
+    transaction
+) {
+    return item.update(
+        changes,
+        {
+            fields: [
+                "categoryId",
+                "name",
+                "description"
+            ],
+
+            transaction
+        }
+    );
+}
+
+// Cập nhật trạng thái hoạt động của dịch vụ.
+export function updateServiceStatus(
+    item,
+    status,
+    transaction
+) {
+    return item.update(
+        {
+            status
+        },
+        {
+            fields: ["status"],
+            transaction
+        }
+    );
+}
+
+// Tìm combo cha chưa xóa mềm đang chứa dịch vụ này.
+// Bao gồm cả combo ACTIVE và INACTIVE.
+export function findParentCombo(
+    serviceId,
+    transaction
+) {
+    return ComboService.findOne({
+        attributes: [
+            "comboId"
+        ],
+
+        limit: 1,
+
+        where: {
+            serviceId
+        },
+
+        include: [
+            {
+                association: "combo",
+
+                attributes: [],
+
+                required: true
+            }
+        ],
+
+        transaction,
+        lock: true
+    });
+}
+
+// Kiểm tra dịch vụ đặt trước hoặc phát sinh thuộc lịch chưa kết thúc.
+export function findOpenServiceAppointment(
+    serviceId,
+    transaction
+) {
+    return AppointmentDetail.findOne({
+        attributes: [
+            "appointmentId"
+        ],
+
+        where: {
+            serviceId
+        },
+
+        include: [
+            {
+                association: "appointment",
+
+                attributes: [],
+
+                required: true,
+
+                where: {
+                    status: {
+                        [Op.notIn]: [
+                            "COMPLETED",
+                            "CANCELLED",
+                            "REJECTED",
+                            "NO_SHOW"
+                        ]
+                    }
+                }
+            }
+        ],
+
+        transaction,
+        lock: true
+    });
+}
+
+// Xóa mềm dịch vụ theo cấu hình paranoid của Model Service.
+export function softDeleteService(
+    item,
+    transaction
+) {
+    return item.destroy({
+        transaction
     });
 }

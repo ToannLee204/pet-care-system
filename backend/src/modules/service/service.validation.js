@@ -40,24 +40,26 @@ export const serviceStatusSchema = z.enum(
     }
 );
 
-// Kiểm tra dữ liệu tạo dịch vụ đơn.
+// Khai báo dữ liệu đầu vào của dịch vụ đơn.
+const singleServiceBodySchema = z.strictObject({
+    ...serviceFields,
+
+    serviceType: z.literal(SERVICE_TYPES.SINGLE, {
+        error: "Loại dịch vụ phải là SINGLE"
+    }),
+
+    // Kiểm tra giới hạn lưu trữ của cột TEXT trong MySQL.
+    description: serviceFields.description.refine(
+        value =>
+            value == null ||
+            Buffer.byteLength(value, "utf8") <= 65535,
+        "Mô tả vượt giới hạn 65.535 byte của cột TEXT"
+    )
+});
+
+// Kiểm tra dữ liệu tạo dịch vụ.
 export const createServiceSchema = z.object({
-    body: z.strictObject({
-        ...serviceFields,
-
-        // Chỉ cho phép tạo dịch vụ đơn ở bước hiện tại.
-        serviceType: z.literal(SERVICE_TYPES.SINGLE, {
-            error: "Loại dịch vụ phải là SINGLE"
-        }),
-
-        // Kiểm tra giới hạn lưu trữ của cột TEXT trong MySQL.
-        description: serviceFields.description.refine(
-            value =>
-                value == null ||
-                Buffer.byteLength(value, "utf8") <= 65535,
-            "Mô tả vượt giới hạn 65.535 byte của cột TEXT"
-        )
-    })
+    body: singleServiceBodySchema
 });
 
 // Kiểm tra phân trang và các bộ lọc của danh sách dịch vụ.
@@ -86,4 +88,46 @@ export const getServiceByIdSchema = z.object({
     params: idParamsSchema,
 
     query: z.strictObject({})
+});
+
+// Chỉ lấy ba trường được phép chỉnh sửa thông tin dịch vụ.
+const editableServiceSchema = singleServiceBodySchema
+    .pick({
+        categoryId: true,
+        name: true,
+        description: true
+    })
+    .partial();
+
+// SV04 - Kiểm tra dữ liệu cập nhật dịch vụ.
+export const updateServiceSchema = z.object({
+    params: idParamsSchema,
+
+    query: z.strictObject({}),
+
+    body: editableServiceSchema.refine(
+        body => Object.keys(body).length > 0,
+        "Cần gửi ít nhất một trường để cập nhật"
+    )
+});
+
+// SV05 - Kiểm tra yêu cầu thay đổi trạng thái dịch vụ.
+export const changeServiceStatusSchema = z.object({
+    params: idParamsSchema,
+
+    query: z.strictObject({}),
+
+    body: z.strictObject({
+        status: serviceStatusSchema
+    })
+});
+
+// SV08 - Kiểm tra yêu cầu xóa mềm dịch vụ.
+export const deleteServiceSchema = z.object({
+    params: idParamsSchema,
+
+    query: z.strictObject({}),
+
+    body: z.strictObject({})
+        .optional()
 });

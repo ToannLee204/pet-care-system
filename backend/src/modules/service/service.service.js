@@ -19,6 +19,15 @@ import {
     SERVICE_CATEGORY_STATUSES
 } from "../../constants/service-category.constant.js";
 
+import {
+    SERVICE_TYPES
+} from "../../constants/service.constant.js";
+
+import {
+    saveImage,
+    deleteImage
+} from "../../utils/image.util.js";
+
 import * as categoryRepository
     from "../service-category/service-category.repository.js";
 
@@ -266,4 +275,228 @@ export function deleteService(id) {
             id: item.id
         };
     });
+}
+
+// Xác định thư mục lưu ảnh dựa trên loại dịch vụ.
+function imageFolder(type) {
+    if (type === SERVICE_TYPES.SINGLE) {
+        return "services";
+    }
+
+    if (type === SERVICE_TYPES.COMBO) {
+        return "combos";
+    }
+
+    throw new AppError(
+        "Loại dịch vụ không hợp lệ",
+        HTTP_STATUS.CONFLICT
+    );
+}
+
+// Dọn file ảnh không còn được sử dụng.
+async function cleanupServiceImage(
+    folder,
+    image
+) {
+    // Không cần xử lý nếu dịch vụ chưa có ảnh.
+    if (!image) {
+        return;
+    }
+
+    try {
+        await deleteImage(
+            folder,
+            image
+        );
+    } catch {
+        // Ghi cảnh báo nếu không thể dọn file trên ổ đĩa.
+        console.warn(
+            "Chưa dọn được ảnh dịch vụ",
+            {
+                folder,
+                image
+            }
+        );
+    }
+}
+
+// Xử lý thay thế hoặc xóa ảnh dịch vụ trong transaction.
+async function changeServiceImage(
+    id,
+    newImage,
+    uploadFolder
+) {
+    let folder;
+
+    let oldImage;
+
+    let readyToCommit = false;
+
+    let result;
+
+    try {
+        result = await sequelize.transaction(
+            async transaction => {
+
+                // Đọc lại và khóa bản ghi dịch vụ.
+                const item = await lockService(
+                    id,
+                    transaction
+                );
+
+                // Xác định thư mục theo loại dịch vụ hiện tại.
+                folder = imageFolder(
+                    item.serviceType
+                );
+
+                // Lấy đường dẫn ảnh cũ từ bản ghi đã khóa.
+                oldImage = item.image;
+
+                // Kiểm tra sự nhất quán của thư mục khi upload.
+                if (
+                    uploadFolder &&
+                    uploadFolder !== folder
+                ) {
+                    throw new AppError(
+                        "Loại dịch vụ đã thay đổi",
+                        HTTP_STATUS.CONFLICT
+                    );
+                }
+
+                // Chỉ cập nhật khi đường dẫn ảnh thay đổi.
+                if (oldImage !== newImage) {
+                    await serviceRepository.updateServiceImage(
+                        item,
+                        newImage,
+                        transaction
+                    );
+                }
+
+                // Đánh dấu đã hoàn thành các thao tác trước commit.
+                readyToCommit = true;
+
+                return {
+                    id: item.id,
+                    image: item.image
+                };
+            }
+        );
+    } catch (error) {
+
+        // Dọn ảnh mới nếu lỗi xảy ra trước khi chuẩn bị commit.
+        if (!readyToCommit) {
+            await cleanupServiceImage(
+                uploadFolder,
+                newImage
+            );
+        } else {
+
+            // Giữ cả hai file khi chưa xác định được kết quả commit.
+            console.warn(
+                "Cần đối chiếu ảnh sau lỗi commit",
+                {
+                    id,
+                    oldImage,
+                    newImage
+                }
+            );
+        }
+
+        throw error;
+    }
+
+    // Chỉ dọn ảnh cũ khi transaction đã commit thành công.
+    if (oldImage !== newImage) {
+        await cleanupServiceImage(
+            folder,
+            oldImage
+        );
+    }
+
+    return result;
+}
+
+// SV06 - Thêm hoặc thay thế ảnh dịch vụ đơn và combo.
+export async function uploadServiceImage(
+    id,
+    buffer
+) {
+    // Kiểm tra dữ liệu ảnh được gửi lên.
+    if (
+        !Buffer.isBuffer(buffer) ||
+        !buffer.length
+    ) {
+        throw new AppError(
+            "Vui lòng chọn ảnh dịch vụ",
+            HTTP_STATUS.UNPROCESSABLE_ENTITY
+        );
+    }
+
+    // Kiểm tra dịch vụ trước khi xử lý ảnh.
+    const item = await serviceRepository.findServiceForImage(
+        id
+    );
+
+    if (!item) {
+        throw new AppError(
+            "Không tìm thấy dịch vụ",
+            HTTP_STATUS.NOT_FOUND
+        );
+    }
+
+    // Tự động xác định thư mục lưu ảnh.
+    const folder = imageFolder(
+        item.serviceType
+    );
+
+    // Kiểm tra nội dung, chuyển sang WebP và lưu file.
+    const image = await saveImage(
+        folder,
+        buffer
+    );
+
+    // Cập nhật đường dẫn ảnh và xử lý ảnh cũ.
+    return changeServiceImage(
+        id,
+        image,
+        folder
+    );
+}
+
+// SV07 - Xóa ảnh dịch vụ và giữ nguyên thông tin dịch vụ.
+export function deleteServiceImage(id) {
+    return changeServiceImage(
+        id,
+        null
+    );
+}
+
+// Kiểm tra tên file và quyền hiển thị ảnh dịch vụ công khai.
+export async function getPublicImageFolder(
+    type,
+    fileName
+) {
+    // Chỉ chấp nhận tên file UUID phiên bản 4 có đuôi WebP.
+    const pattern = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}\.webp$/;
+
+    if (!pattern.test(fileName)) {
+        return null;
+    }
+
+    // Xác định thư mục từ loại dịch vụ do route quy định.
+    const folder = imageFolder(type);
+
+    // Tạo đường dẫn tương ứng với dữ liệu lưu trong database.
+    const image = `/uploads/${folder}/${fileName}`;
+
+    // Kiểm tra dịch vụ, danh mục và đường dẫn ảnh hiện tại.
+    const item = await serviceRepository.findPublicServiceImage(
+        type,
+        image
+    );
+
+    // Chỉ trả thư mục khi đường dẫn khớp chính xác.
+    return item?.image === image
+        ? folder
+        : null;
 }

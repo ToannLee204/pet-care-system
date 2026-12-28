@@ -18,6 +18,10 @@ import {
     validate
 } from "../../middlewares/validate.middleware.js";
 
+import {
+    uploadSingleImage
+} from "../../middlewares/upload.middleware.js";
+
 import * as schema from "./service.validation.js";
 
 import * as controller from "./service.controller.js";
@@ -67,6 +71,25 @@ router.patch(
     authorize(USER_ROLES.ADMIN),
     validate(schema.changeServiceStatusSchema),
     controller.changeServiceStatus
+);
+
+// SV06 - Admin thêm hoặc thay thế ảnh dịch vụ đơn và combo.
+router.patch(
+    "/:id/image",
+    authenticate,
+    authorize(USER_ROLES.ADMIN),
+    validate(schema.getServiceByIdSchema),
+    uploadSingleImage("image"),
+    controller.uploadServiceImage
+);
+
+// SV07 - Admin xóa ảnh dịch vụ đơn và combo.
+router.delete(
+    "/:id/image",
+    authenticate,
+    authorize(USER_ROLES.ADMIN),
+    validate(schema.deleteServiceSchema),
+    controller.deleteServiceImage
 );
 
 // SV08 - Admin xóa mềm dịch vụ.

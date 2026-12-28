@@ -16,6 +16,10 @@ import {
     SERVICE_STATUSES
 } from "../../constants/service.constant.js";
 
+import {
+    SERVICE_CATEGORY_STATUSES
+} from "../../constants/service-category.constant.js";
+
 // Tạo dịch vụ đơn trong cùng transaction đã khóa danh mục.
 export function createSingleService(
     {
@@ -338,5 +342,65 @@ export function softDeleteService(
 ) {
     return item.destroy({
         transaction
+    });
+}
+
+// Lấy loại dịch vụ trước khi xử lý và lưu hình ảnh.
+export function findServiceForImage(id) {
+    return Service.findByPk(id, {
+        attributes: [
+            "id",
+            "serviceType"
+        ]
+    });
+}
+
+// Chỉ cập nhật đường dẫn hình ảnh của dịch vụ.
+export function updateServiceImage(
+    item,
+    image,
+    transaction
+) {
+    return item.update(
+        {
+            image
+        },
+        {
+            fields: ["image"],
+            transaction
+        }
+    );
+}
+
+// Chỉ tìm ảnh đang được dịch vụ và danh mục hoạt động sử dụng.
+export function findPublicServiceImage(
+    serviceType,
+    image
+) {
+    return Service.findOne({
+        attributes: [
+            "id",
+            "image"
+        ],
+
+        where: {
+            serviceType,
+            image,
+            status: SERVICE_STATUSES.ACTIVE
+        },
+
+        include: [
+            {
+                association: "category",
+
+                attributes: [],
+
+                required: true,
+
+                where: {
+                    status: SERVICE_CATEGORY_STATUSES.ACTIVE
+                }
+            }
+        ]
     });
 }

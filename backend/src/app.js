@@ -13,6 +13,14 @@ import {
     serveCategoryImage
 } from "./modules/service-category/service-category.controller.js";
 
+import {
+    SERVICE_TYPES
+} from "./constants/service.constant.js";
+
+import {
+    serveServiceImage
+} from "./modules/service/service.controller.js";
+
 const app = express();
 
 // Cấu hình CORS
@@ -53,6 +61,18 @@ app.get("/", (req, res) => {
 app.get(
     "/uploads/service-categories/:fileName",
     serveCategoryImage
+);
+
+// Phục vụ ảnh công khai của dịch vụ đơn.
+app.get(
+    "/uploads/services/:fileName",
+    serveServiceImage(SERVICE_TYPES.SINGLE)
+);
+
+// Phục vụ ảnh công khai của combo.
+app.get(
+    "/uploads/combos/:fileName",
+    serveServiceImage(SERVICE_TYPES.COMBO)
 );
 
 // Đăng ký routes

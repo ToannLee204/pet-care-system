@@ -22,6 +22,14 @@ import {
     uploadSingleImage
 } from "../../middlewares/upload.middleware.js";
 
+import {
+    estimateSchema,
+} from "./service-estimate.validation.js";
+
+import {
+    estimateServices,
+} from "./service-estimate.controller.js";
+
 import * as schema from "./service.validation.js";
 
 import * as controller from "./service.controller.js";
@@ -37,6 +45,23 @@ import * as priceSchema from "../service-price/service-price.validation.js";
 import * as priceController from "../service-price/service-price.controller.js";
 
 const router = Router();
+
+// ES01 - Tính giá và thời lượng dịch vụ theo thú cưng
+router.post(
+    "/estimate",
+
+    authenticate,
+
+    authorize(
+        USER_ROLES.ADMIN,
+        USER_ROLES.STAFF,
+        USER_ROLES.CUSTOMER
+    ),
+
+    validate(estimateSchema),
+
+    estimateServices
+);
 
 // SV01 - Admin tạo dịch vụ đơn.
 router.post(

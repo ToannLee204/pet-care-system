@@ -12,7 +12,9 @@
     "db:seed": "sequelize-cli db:seed:all",
     "db:seed:undo": "sequelize-cli db:seed:undo",
     "test:models": "node tests/integration/models.test.js",
-    "create:admin": "node scripts/create-admin.js"
+    "create:admin": "node scripts/create-admin.js",
+    "test:service-price:audit": "node tests/integration/service-price.test.js --audit",
+    "test:service-price": "node tests/integration/service-price.test.js --run"
   },
   "keywords": [],
   "author": "",

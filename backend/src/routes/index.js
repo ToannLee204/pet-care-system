@@ -10,6 +10,7 @@ import petRoutes from "../modules/pet/pet.route.js";
 import serviceCategoryRoutes from "../modules/service-category/service-category.route.js";
 import serviceRoutes from "../modules/service/service.route.js";
 import servicePriceRoutes from "../modules/service-price/service-price.route.js";
+import publicRoutes from "../modules/public/public.route.js";
 const router = express.Router();
 
 router.get("/health", (req, res) => {
@@ -34,11 +35,10 @@ router.use("/pet-types", petTypeRoutes);
 router.use("/breeds", breedRoutes);
 // Đăng ký các API quản lý hồ sơ thú cưng
 router.use("/pets", petRoutes);
+// Các API công khai dành cho khách truy cập website
+router.use("/public", publicRoutes);
 // Quản lý danh mục dịch vụ.
-router.use(
-    "/service-categories",
-    serviceCategoryRoutes
-);
+router.use("/service-categories",serviceCategoryRoutes);
 // Quản lý dịch vụ đơn và combo.
 router.use("/services",serviceRoutes);
 // Quản lý mức giá và thời lượng dịch vụ

@@ -1,6 +1,10 @@
 import { z } from "zod";
 
 import {
+    componentIdsSchema
+} from "../combo-service/combo-service.validation.js";
+
+import {
     SERVICE_TYPES,
     SERVICE_STATUSES
 } from "../../constants/service.constant.js";
@@ -57,9 +61,22 @@ const singleServiceBodySchema = z.strictObject({
     )
 });
 
-// Kiểm tra dữ liệu tạo dịch vụ.
+// Khai báo dữ liệu tạo combo dựa trên các trường chung của dịch vụ.
+const comboBodySchema = singleServiceBodySchema.extend({
+    serviceType: z.literal(SERVICE_TYPES.COMBO),
+
+    serviceIds: componentIdsSchema
+});
+
+// Kiểm tra dữ liệu tạo dịch vụ theo từng loại SINGLE hoặc COMBO.
 export const createServiceSchema = z.object({
-    body: singleServiceBodySchema
+    body: z.discriminatedUnion(
+        "serviceType",
+        [
+            singleServiceBodySchema,
+            comboBodySchema
+        ]
+    )
 });
 
 // Kiểm tra phân trang và các bộ lọc của danh sách dịch vụ.

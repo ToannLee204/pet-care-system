@@ -34,6 +34,9 @@ import * as categoryRepository
 import * as serviceRepository
     from "./service.repository.js";
 
+import * as comboService
+    from "../combo-service/combo-service.service.js";
+
 // Khóa danh mục cha và kiểm tra điều kiện sử dụng.
 async function requireActiveCategory(
     categoryId,
@@ -66,17 +69,24 @@ async function requireActiveCategory(
     return category;
 }
 
-// Tạo dịch vụ đơn và chỉ trả kết quả sau khi commit thành công.
+// Tạo dịch vụ đơn hoặc combo tùy theo loại đã được validation.
 export function createService(body) {
+
+    // Chuyển sang nghiệp vụ tạo combo.
+    if (body.serviceType === SERVICE_TYPES.COMBO) {
+        return comboService.createCombo(body);
+    }
+
+    // Tạo dịch vụ đơn theo nghiệp vụ đã xây dựng ở bước 12.5.
     return sequelize.transaction(async transaction => {
 
-        // Kiểm tra và khóa danh mục trước khi thêm dịch vụ.
+        // Kiểm tra và khóa danh mục của dịch vụ đơn.
         await requireActiveCategory(
             body.categoryId,
             transaction
         );
 
-        // Tạo dịch vụ đơn trong cùng transaction.
+        // Tạo bản ghi dịch vụ đơn.
         return serviceRepository.createSingleService(
             body,
             transaction

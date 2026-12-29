@@ -26,6 +26,12 @@ import * as schema from "./service.validation.js";
 
 import * as controller from "./service.controller.js";
 
+import * as comboController
+    from "../combo-service/combo-service.controller.js";
+
+import * as comboSchema
+    from "../combo-service/combo-service.validation.js";
+
 const router = Router();
 
 // SV01 - Admin tạo dịch vụ đơn.
@@ -99,6 +105,15 @@ router.delete(
     authorize(USER_ROLES.ADMIN),
     validate(schema.deleteServiceSchema),
     controller.deleteService
+);
+
+// CB01 - Admin thay thế danh sách dịch vụ thành phần của combo.
+router.put(
+    "/:id/components",
+    authenticate,
+    authorize(USER_ROLES.ADMIN),
+    validate(comboSchema.replaceComboComponentsSchema),
+    comboController.replaceComboComponents
 );
 
 export default router;

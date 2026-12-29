@@ -32,6 +32,10 @@ import * as comboController
 import * as comboSchema
     from "../combo-service/combo-service.validation.js";
 
+import * as priceSchema from "../service-price/service-price.validation.js";
+
+import * as priceController from "../service-price/service-price.controller.js";
+
 const router = Router();
 
 // SV01 - Admin tạo dịch vụ đơn.
@@ -114,6 +118,24 @@ router.put(
     authorize(USER_ROLES.ADMIN),
     validate(comboSchema.replaceComboComponentsSchema),
     comboController.replaceComboComponents
+);
+
+// SP01 - Tạo mức giá cho dịch vụ đơn hoặc combo
+router.post(
+    "/:serviceId/prices",
+    authenticate,
+    authorize(USER_ROLES.ADMIN),
+    validate(priceSchema.createServicePriceSchema),
+    priceController.createPrice
+);
+
+// SP02 - Lấy danh sách mức giá của dịch vụ
+router.get(
+    "/:serviceId/prices",
+    authenticate,
+    authorize(USER_ROLES.ADMIN),
+    validate(priceSchema.listPricesSchema),
+    priceController.listPrices
 );
 
 export default router;

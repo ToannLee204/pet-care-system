@@ -19,7 +19,9 @@ import {
 import {
     createShiftSchema,
     getShiftsSchema,
-    getShiftByIdSchema
+    getShiftByIdSchema,
+    updateShiftSchema,
+    changeShiftStatusSchema
 } from "./shift.validation.js";
 
 import * as shiftController from "./shift.controller.js";
@@ -58,6 +60,20 @@ router.get(
     "/:id",
     validate(getShiftByIdSchema),
     shiftController.getShiftById
+);
+
+// Cập nhật thông tin ca làm việc
+router.patch(
+    "/:id",
+    validate(updateShiftSchema),
+    shiftController.updateShift
+);
+
+// Thay đổi trạng thái hoạt động của ca làm việc
+router.patch(
+    "/:id/status",
+    validate(changeShiftStatusSchema),
+    shiftController.changeShiftStatus
 );
 
 export default router;

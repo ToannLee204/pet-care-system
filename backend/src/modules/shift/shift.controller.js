@@ -51,3 +51,43 @@ export async function getShiftById(req, res) {
         data
     });
 }
+
+// Tiếp nhận yêu cầu cập nhật thông tin ca làm việc
+export async function updateShift(req, res) {
+    const {
+        params,
+        body
+    } = req.validated;
+
+    // Gọi Service cập nhật thông tin ca
+    const data = await shiftService.updateShift(
+        params.id,
+        body
+    );
+
+    return sendSuccess(res, {
+        statusCode: HTTP_STATUS.OK,
+        message: "Cập nhật ca làm việc thành công.",
+        data
+    });
+}
+
+// Tiếp nhận yêu cầu thay đổi trạng thái ca làm việc
+export async function changeShiftStatus(req, res) {
+    const {
+        params,
+        body
+    } = req.validated;
+
+    // Gọi Service bật hoặc ngừng hoạt động ca mẫu
+    const data = await shiftService.changeShiftStatus(
+        params.id,
+        body.status
+    );
+
+    return sendSuccess(res, {
+        statusCode: HTTP_STATUS.OK,
+        message: "Cập nhật trạng thái ca làm việc thành công.",
+        data
+    });
+}

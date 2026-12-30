@@ -31,6 +31,11 @@ import {
     createScheduleRules
 } from "./employee-schedule.rules.js";
 
+import {
+    getPaginationOptions,
+    buildPagination
+} from "../../utils/pagination.util.js";
+
 import * as scheduleRepository
     from "./employee-schedule.repository.js";
 
@@ -209,4 +214,132 @@ export async function createEmployeeSchedule({
         // Chuyển những lỗi khác đến middleware xử lý lỗi chung
         throw error;
     }
+}
+
+// Chuẩn hóa thông tin ca làm việc để hiển thị trong lịch phân ca
+function toShiftSummary(shift) {
+    // Trường hợp không tìm thấy thông tin ca mẫu
+    if (!shift) {
+        return null;
+    }
+
+    return {
+        id: shift.id,
+        name: shift.name,
+        startTime: shift.startTime,
+        endTime: shift.endTime
+    };
+}
+
+// Chuẩn hóa dữ liệu lịch làm việc dành cho quản trị viên
+function toAdminSchedule(row) {
+    const employee = row.employee;
+
+    return {
+        // Tái sử dụng hàm chuẩn hóa dữ liệu bước 13.5
+        ...toScheduleData(row),
+
+        // Thông tin cơ bản của nhân viên
+        employee: employee
+            ? {
+                id: employee.id,
+                employeeCode: employee.employeeCode,
+                fullName: employee.fullName
+            }
+            : null,
+
+        // Thông tin ca làm việc
+        shift: toShiftSummary(row.shift)
+    };
+}
+
+// Chuẩn hóa lịch làm việc cá nhân của nhân viên
+function toMySchedule(row) {
+    return {
+        id: row.id,
+
+        workDate: row.workDate,
+
+        status: row.status,
+
+        shift: toShiftSummary(row.shift)
+    };
+}
+
+// Đảm bảo truy vấn đếm và truy vấn danh sách đọc dữ liệu nhất quán
+const readOptions = {
+    isolationLevel:
+        Transaction.ISOLATION_LEVELS.REPEATABLE_READ
+};
+
+// Lấy danh sách lịch phân ca dành cho quản trị viên
+export async function getEmployeeSchedules(query) {
+    // Tính toán giới hạn và vị trí bắt đầu phân trang
+    const page = getPaginationOptions(query);
+
+    // Đọc danh sách và tổng số bản ghi trong cùng một transaction
+    const {
+        rows,
+        count
+    } = await sequelize.transaction(
+        readOptions,
+        (transaction) =>
+            scheduleRepository.findEmployeeSchedules(
+                query,
+                page,
+                transaction
+            )
+    );
+
+    // Chuẩn hóa dữ liệu và thông tin phân trang
+    return {
+        data: rows.map(toAdminSchedule),
+
+        pagination: buildPagination(
+            query,
+            count
+        )
+    };
+}
+
+// Lấy lịch làm việc cá nhân theo tài khoản đã xác thực
+export async function getMySchedules(userId, query) {
+    // Kiểm tra ID tài khoản đăng nhập
+    if (
+        !Number.isSafeInteger(userId) ||
+        userId <= 0
+    ) {
+        throw new AppError(
+            "Thông tin đăng nhập không hợp lệ.",
+            HTTP_STATUS.UNAUTHORIZED
+        );
+    }
+
+    // Tính toán thông tin phân trang
+    const page = getPaginationOptions(query);
+
+    // Truy vấn lịch làm việc theo đúng tài khoản nhân viên
+    const {
+        rows,
+        count
+    } = await sequelize.transaction(
+        readOptions,
+        (transaction) =>
+            scheduleRepository.findMySchedules(
+                userId,
+                query,
+                page,
+                transaction
+            )
+    );
+
+    // Chỉ trả về thông tin lịch làm việc cá nhân
+    return {
+        data: rows.map(toMySchedule),
+
+        pagination: buildPagination(
+            query,
+            count
+        )
+    };
 }

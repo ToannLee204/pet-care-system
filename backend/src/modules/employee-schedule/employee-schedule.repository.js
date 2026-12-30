@@ -1,4 +1,12 @@
 import {
+    Op
+} from "sequelize";
+
+import {
+    EMPLOYEE_STATUSES
+} from "../../constants/employee.constant.js";
+
+import {
     Employee,
     EmployeeSchedule,
     Shift
@@ -74,5 +82,188 @@ export function insertSchedule(data, transaction) {
         ],
 
         transaction
+    });
+}
+
+// Xây dựng điều kiện lọc lịch làm việc theo ngày và trạng thái
+function buildScheduleWhere({
+    fromDate,
+    toDate,
+    status
+}) {
+    const where = {};
+
+    // Lọc theo trạng thái phân ca
+    if (status) {
+        where.status = status;
+    }
+
+    // Lọc theo khoảng ngày làm việc
+    if (fromDate || toDate) {
+        where.workDate = {};
+
+        // Lấy các lịch từ ngày bắt đầu
+        if (fromDate) {
+            where.workDate[Op.gte] = fromDate;
+        }
+
+        // Lấy các lịch đến hết ngày kết thúc
+        if (toDate) {
+            where.workDate[Op.lte] = toDate;
+        }
+    }
+
+    return where;
+}
+
+// Thiết lập thông tin ca làm việc, thứ tự sắp xếp và phân trang
+function scheduleOptions(
+    { limit, offset },
+    transaction
+) {
+    return {
+        include: [
+            {
+                model: Shift,
+
+                as: "shift",
+
+                attributes: [
+                    "id",
+                    "name",
+                    "startTime",
+                    "endTime"
+                ],
+
+                required: false,
+
+                // Giữ thông tin ca đã phân khi mẫu bị xóa mềm
+                paranoid: false
+            }
+        ],
+
+        // Sắp xếp theo ngày, giờ bắt đầu và ID phân ca
+        order: [
+            ["workDate", "ASC"],
+
+            [
+                {
+                    model: Shift,
+                    as: "shift"
+                },
+                "startTime",
+                "ASC"
+            ],
+
+            ["id", "ASC"]
+        ],
+
+        limit,
+        offset,
+        transaction
+    };
+}
+
+// Lấy danh sách lịch phân ca dành cho quản trị viên
+export function findEmployeeSchedules(
+    query,
+    page,
+    transaction
+) {
+    // Xây dựng điều kiện lọc dùng chung
+    const where = buildScheduleWhere(query);
+
+    // Lọc theo nhân viên
+    if (query.employeeId !== undefined) {
+        where.employeeId = query.employeeId;
+    }
+
+    // Lọc theo ca làm việc
+    if (query.shiftId !== undefined) {
+        where.shiftId = query.shiftId;
+    }
+
+    // Lấy cấu hình truy vấn dùng chung
+    const options = scheduleOptions(
+        page,
+        transaction
+    );
+
+    // Bổ sung thông tin nhân viên cho quản trị viên
+    options.include.push({
+        model: Employee,
+
+        as: "employee",
+
+        attributes: [
+            "id",
+            "employeeCode",
+            "fullName"
+        ],
+
+        required: false
+    });
+
+    // Truy vấn danh sách và tổng số bản ghi
+    return EmployeeSchedule.findAndCountAll({
+        ...options,
+
+        where,
+
+        attributes: [
+            "id",
+            "employeeId",
+            "shiftId",
+            "workDate",
+            "status",
+            "note",
+            "createdAt",
+            "updatedAt"
+        ]
+    });
+}
+
+// Lấy lịch làm việc của nhân viên đang đăng nhập
+export function findMySchedules(
+    userId,
+    query,
+    page,
+    transaction
+) {
+    // Lấy cấu hình truy vấn dùng chung
+    const options = scheduleOptions(
+        page,
+        transaction
+    );
+
+    // Giới hạn dữ liệu theo tài khoản nhân viên đã xác thực
+    options.include.push({
+        model: Employee,
+
+        as: "employee",
+
+        // Không trả thông tin hồ sơ nhân viên
+        attributes: [],
+
+        required: true,
+
+        where: {
+            userId,
+
+            status: EMPLOYEE_STATUSES.ACTIVE
+        }
+    });
+
+    // Chỉ truy vấn các trường được phép hiển thị
+    return EmployeeSchedule.findAndCountAll({
+        ...options,
+
+        where: buildScheduleWhere(query),
+
+        attributes: [
+            "id",
+            "workDate",
+            "status"
+        ]
     });
 }

@@ -17,7 +17,9 @@ import {
 } from "../../middlewares/validate.middleware.js";
 
 import {
-    createEmployeeScheduleSchema
+    createEmployeeScheduleSchema,
+    getEmployeeSchedulesSchema,
+    getMySchedulesSchema
 } from "./employee-schedule.validation.js";
 
 import * as scheduleController
@@ -54,6 +56,12 @@ router.use(
 );
 
 // Các API cá nhân sẽ được khai báo bằng personalRoutes
+// Xem lịch làm việc cá nhân của nhân viên
+personalRoutes.get(
+    "/",
+    validate(getMySchedulesSchema),
+    scheduleController.getMySchedules
+);
 
 // Các API quản trị sẽ được khai báo bằng adminRoutes
 // Phân ca làm việc cho nhân viên
@@ -61,6 +69,13 @@ adminRoutes.post(
     "/",
     validate(createEmployeeScheduleSchema),
     scheduleController.createEmployeeSchedule
+);
+
+// Xem danh sách lịch phân ca dành cho quản trị viên
+adminRoutes.get(
+    "/",
+    validate(getEmployeeSchedulesSchema),
+    scheduleController.getEmployeeSchedules
 );
 
 export default router;

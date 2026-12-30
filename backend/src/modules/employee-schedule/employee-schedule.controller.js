@@ -25,3 +25,42 @@ export async function createEmployeeSchedule(req, res) {
         data
     });
 }
+
+// Tiếp nhận yêu cầu xem danh sách phân ca của Admin
+export async function getEmployeeSchedules(req, res) {
+    // Lấy danh sách phân ca theo bộ lọc đã được kiểm tra
+    const result = await scheduleService.getEmployeeSchedules(
+        req.validated.query
+    );
+
+    // Không lưu dữ liệu quản trị vào bộ nhớ đệm
+    res.set("Cache-Control", "private, no-store");
+
+    return sendSuccess(res, {
+        statusCode: HTTP_STATUS.OK,
+
+        message: "Lấy danh sách phân ca thành công.",
+
+        ...result
+    });
+}
+
+// Tiếp nhận yêu cầu xem lịch làm việc cá nhân
+export async function getMySchedules(req, res) {
+    // Lấy ID tài khoản từ middleware xác thực
+    const result = await scheduleService.getMySchedules(
+        req.user.id,
+        req.validated.query
+    );
+
+    // Không lưu lịch làm việc cá nhân vào bộ nhớ đệm
+    res.set("Cache-Control", "private, no-store");
+
+    return sendSuccess(res, {
+        statusCode: HTTP_STATUS.OK,
+
+        message: "Lấy lịch làm việc cá nhân thành công.",
+
+        ...result
+    });
+}

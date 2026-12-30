@@ -36,6 +36,16 @@ import {
     createPhoneAppointment,
 } from "./appointment-booking.controller.js";
 
+import {
+    personalAppointmentsSchema,
+    adminAppointmentsSchema,
+    appointmentDetailSchema,
+} from "./appointment-read.validation.js";
+
+import {
+    getAppointments,
+    getAppointmentDetail,
+} from "./appointment-read.controller.js";
 
 const router = Router();
 
@@ -105,6 +115,46 @@ router.post(
     validate(createPhoneSchema),
 
     createPhoneAppointment
+);
+
+// AP05 - Khách hàng xem danh sách lịch hẹn của mình.
+router.get(
+    "/me",
+    authenticate,
+    authorize(USER_ROLES.CUSTOMER),
+    validate(personalAppointmentsSchema),
+    getAppointments
+);
+
+// AP06 - Nhân viên xem danh sách lịch hẹn được phân công.
+router.get(
+    "/assigned",
+    authenticate,
+    authorize(USER_ROLES.STAFF),
+    validate(personalAppointmentsSchema),
+    getAppointments
+);
+
+// AP07 - Quản trị viên xem toàn bộ lịch hẹn.
+router.get(
+    "/",
+    authenticate,
+    authorize(USER_ROLES.ADMIN),
+    validate(adminAppointmentsSchema),
+    getAppointments
+);
+
+// AP08 - Xem chi tiết lịch hẹn theo phạm vi quyền.
+router.get(
+    "/:id",
+    authenticate,
+    authorize(
+        USER_ROLES.ADMIN,
+        USER_ROLES.STAFF,
+        USER_ROLES.CUSTOMER
+    ),
+    validate(appointmentDetailSchema),
+    getAppointmentDetail
 );
 
 export default router;

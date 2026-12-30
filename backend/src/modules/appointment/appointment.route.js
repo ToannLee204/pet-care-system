@@ -69,6 +69,16 @@ import {
     rescheduleAppointment,
 } from "./appointment-reschedule.controller.js";
 
+import {
+    reassignmentOptionsSchema,
+    reassignSchema,
+} from "./appointment-reassignment.validation.js";
+
+import {
+    getReassignmentOptions,
+    reassignAppointment,
+} from "./appointment-reassignment.controller.js";
+
 const router = Router();
 
 
@@ -231,6 +241,24 @@ router.patch(
     ),
     validate(rescheduleSchema),
     rescheduleAppointment
+);
+
+// AP14 - ADMIN xem nhân viên có thể nhận thay lịch hẹn.
+router.get(
+    "/:id/reassignment-options",
+    authenticate,
+    authorize(USER_ROLES.ADMIN),
+    validate(reassignmentOptionsSchema),
+    getReassignmentOptions
+);
+
+// AP15 - ADMIN điều chuyển nhân viên phụ trách lịch hẹn.
+router.patch(
+    "/:id/reassign",
+    authenticate,
+    authorize(USER_ROLES.ADMIN),
+    validate(reassignSchema),
+    reassignAppointment
 );
 
 export default router;

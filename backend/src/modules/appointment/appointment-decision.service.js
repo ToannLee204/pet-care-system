@@ -75,7 +75,7 @@ function requirePending(row) {
 }
 
 // Kiểm tra thời hạn giữ chỗ và thời điểm bắt đầu lịch.
-function expired(row, now) {
+export function expired(row, now) {
     return (
         now >= row.startTime ||
         isPendingExpired(row, now)
@@ -83,7 +83,7 @@ function expired(row, now) {
 }
 
 // Hủy lịch đã hết hạn sau khi lịch được khóa và kiểm tra.
-async function expireLocked(row, now, tx) {
+export async function expireLocked(row, now, tx) {
     const reason = "Quá thời hạn chờ xác nhận lịch hẹn";
 
     return repo.saveDecision(
@@ -308,7 +308,7 @@ async function decide(user, id, reason, tx) {
 
 // Quản lý transaction dùng chung cho xác nhận,
 // từ chối và hủy lịch hẹn.
-async function runChange(work) {
+export async function runChange(work) {
     try {
         return await sequelize.transaction(
             {

@@ -59,6 +59,16 @@ import {
     cancelAppointment,
 } from "./appointment-decision.controller.js";
 
+import {
+    rescheduleTimesSchema,
+    rescheduleSchema,
+} from "./appointment-reschedule.validation.js";
+
+import {
+    getRescheduleTimes,
+    rescheduleAppointment,
+} from "./appointment-reschedule.controller.js";
+
 const router = Router();
 
 
@@ -197,6 +207,30 @@ router.patch(
     ),
     validate(cancelAppointmentSchema),
     cancelAppointment
+);
+
+// AP12 - Tìm giờ trống để thay đổi lịch hẹn.
+router.get(
+    "/:id/reschedule-times",
+    authenticate,
+    authorize(
+        USER_ROLES.ADMIN,
+        USER_ROLES.CUSTOMER
+    ),
+    validate(rescheduleTimesSchema),
+    getRescheduleTimes
+);
+
+// AP13 - Thực hiện thay đổi ngày giờ lịch hẹn.
+router.patch(
+    "/:id/reschedule",
+    authenticate,
+    authorize(
+        USER_ROLES.ADMIN,
+        USER_ROLES.CUSTOMER
+    ),
+    validate(rescheduleSchema),
+    rescheduleAppointment
 );
 
 export default router;

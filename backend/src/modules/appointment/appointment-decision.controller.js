@@ -34,3 +34,19 @@ export async function rejectAppointment(req, res) {
         data,
     });
 }
+
+// Hủy lịch hẹn theo quyền của tài khoản đăng nhập.
+export async function cancelAppointment(req, res) {
+    res.set("Cache-Control", "private, no-store");
+
+    const data = await service.cancelAppointment(
+        req.user,
+        req.validated.params.id,
+        req.validated.body?.reason
+    );
+
+    return sendSuccess(res, {
+        message: "Hủy lịch hẹn thành công",
+        data,
+    });
+}

@@ -19,10 +19,12 @@ import {
 import {
     APPOINTMENT_STATUSES as STATUS,
     APPOINTMENT_ACTIONS as ACTION,
+    APPOINTMENT_LIMITS,
 } from "../../constants/appointment.constant.js";
 
 import {
     isPendingExpired,
+    canCustomerChange,
 } from "./appointment.rules.js";
 
 import {
@@ -304,35 +306,16 @@ async function decide(user, id, reason, tx) {
     );
 }
 
-// Quản lý transaction và xử lý lỗi khi duyệt lịch hẹn.
-async function runDecision(user, id, reason) {
-    // Kiểm tra quyền tại tầng Service.
-    if (
-        user?.role !== USER_ROLES.ADMIN ||
-        !Number.isSafeInteger(user.id) ||
-        user.id <= 0
-    ) {
-        throw new AppError(
-            "Bạn không có quyền duyệt lịch hẹn",
-            403
-        );
-    }
-
-    let result;
-
+// Quản lý transaction dùng chung cho xác nhận,
+// từ chối và hủy lịch hẹn.
+async function runChange(work) {
     try {
-        result = await sequelize.transaction(
+        return await sequelize.transaction(
             {
                 isolationLevel:
                     Transaction.ISOLATION_LEVELS.READ_COMMITTED,
             },
-
-            (tx) => decide(
-                user,
-                id,
-                reason,
-                tx
-            )
+            work
         );
     } catch (error) {
         const code =
@@ -354,8 +337,31 @@ async function runDecision(user, id, reason) {
 
         throw error;
     }
+}
 
-    // Giao dịch hủy lịch hết hạn đã hoàn thành trước khi báo lỗi.
+// Chỉ ADMIN được xác nhận hoặc từ chối lịch hẹn.
+async function runDecision(user, id, reason) {
+    if (
+        user?.role !== USER_ROLES.ADMIN ||
+        !Number.isSafeInteger(user.id) ||
+        user.id <= 0
+    ) {
+        throw new AppError(
+            "Bạn không có quyền duyệt lịch hẹn",
+            403
+        );
+    }
+
+    const result = await runChange(
+        (tx) => decide(
+            user,
+            id,
+            reason,
+            tx
+        )
+    );
+
+    // AP09 và AP10 chỉ trả CANCELLED khi hệ thống xử lý hết hạn.
     if (result.status === STATUS.CANCELLED) {
         throw new AppError(
             "Lịch đã hết hạn và được tự động hủy",
@@ -398,4 +404,241 @@ export async function rejectAppointment(
         id,
         reason.trim()
     );
+}
+
+// Kiểm tra lịch hẹn có được phép hủy hay không.
+function requireCancellable(row) {
+    // Lịch không tồn tại hoặc nằm ngoài phạm vi quyền.
+    if (!row) {
+        throw new AppError(
+            "Không tìm thấy lịch hẹn",
+            404
+        );
+    }
+
+    // Chỉ cho phép hủy lịch đang chờ duyệt hoặc đã xác nhận.
+    if (
+        ![
+            STATUS.PENDING,
+            STATUS.CONFIRMED,
+        ].includes(row.status) ||
+
+        row.checkedInAt != null ||
+
+        row.startedAt != null
+    ) {
+        throw new AppError(
+            "Lịch hẹn không còn được phép hủy",
+            409
+        );
+    }
+
+    // Kiểm tra tính hợp lệ của hạn giữ chỗ đối với lịch chờ duyệt.
+    if (row.status === STATUS.PENDING) {
+        requirePending(row);
+    }
+}
+
+// Thực hiện nghiệp vụ hủy lịch trong transaction.
+async function cancelInTransaction(
+    user,
+    id,
+    reason,
+    tx
+) {
+    // 1. Xác định người yêu cầu có phải CUSTOMER hay không.
+    const customer =
+        user.role === USER_ROLES.CUSTOMER;
+
+    // CUSTOMER bị giới hạn theo tài khoản đăng nhập.
+    // ADMIN được phép xử lý toàn bộ lịch.
+    const owner = customer
+        ? user.id
+        : null;
+
+    // 2. Đọc trước lịch hẹn theo phạm vi quyền.
+    const before = await repo.findForCancellation(
+        id,
+        owner,
+        tx
+    );
+
+    requireCancellable(before);
+
+    // 3. Khóa lịch và kiểm tra lại quyền truy cập.
+    const row = await repo.findForCancellation(
+        id,
+        owner,
+        tx,
+        true
+    );
+
+    requireCancellable(row);
+
+    // 4. Lấy thời điểm hiện tại sau khi lấy được khóa.
+    const now = new Date();
+
+    // 5. Ưu tiên xử lý lịch PENDING đã hết hạn.
+    if (
+        row.status === STATUS.PENDING &&
+        expired(row, now)
+    ) {
+        await expireLocked(
+            row,
+            now,
+            tx
+        );
+
+        return {
+            autoExpired: true,
+        };
+    }
+
+    // 6. Kiểm tra lịch vừa được thay đổi trong lúc chờ khóa.
+    if (
+        before.status !== row.status ||
+
+        before.employeeId !== row.employeeId ||
+
+        +before.startTime !== +row.startTime ||
+
+        +before.endTime !== +row.endTime ||
+
+        +before.expiredAt !== +row.expiredAt ||
+
+        +before.updatedAt !== +row.updatedAt
+    ) {
+        throw new AppError(
+            "Lịch vừa thay đổi. Vui lòng tải lại",
+            409
+        );
+    }
+
+    // 7. CUSTOMER chỉ được hủy trước giờ hẹn ít nhất 2 tiếng.
+    if (
+        customer &&
+        !canCustomerChange(row, now)
+    ) {
+        throw new AppError(
+            "Khách hàng phải hủy trước giờ hẹn ít nhất 2 tiếng",
+            409
+        );
+    }
+
+    // 8. Kiểm tra lý do hủy sát giờ của ADMIN.
+    const notice =
+        APPOINTMENT_LIMITS.CUSTOMER_CHANGE_NOTICE_MINUTES *
+        60000;
+
+    if (
+        !customer &&
+
+        row.startTime.getTime() - now.getTime() < notice &&
+
+        !reason
+    ) {
+        throw new AppError(
+            "ADMIN cần nhập lý do khi hủy sát hoặc sau giờ hẹn",
+            422
+        );
+    }
+
+    // 9. Ghi nhận nội dung hủy lịch.
+    const note = reason ?? (
+        customer
+            ? "Khách hàng chủ động hủy lịch"
+            : "Cửa hàng chủ động hủy lịch"
+    );
+
+    // 10. Cập nhật trạng thái, giải phóng khung giờ
+    // và ghi lịch sử thay đổi.
+    const data = await repo.saveDecision(
+        row,
+
+        {
+            status: STATUS.CANCELLED,
+
+            cancelledAt: now,
+
+            cancelReason: note,
+
+            expiredAt: null,
+        },
+
+        {
+            action: ACTION.STATUS_CHANGED,
+
+            changedBy: user.id,
+
+            note,
+        },
+
+        true,
+
+        tx
+    );
+
+    return {
+        autoExpired: false,
+        data,
+    };
+}
+
+// CUSTOMER hủy lịch của mình hoặc ADMIN hủy lịch cho khách.
+export async function cancelAppointment(
+    user,
+    id,
+    reason
+) {
+    // Kiểm tra quyền truy cập tại tầng nghiệp vụ.
+    if (
+        !Number.isSafeInteger(user?.id) ||
+        user.id <= 0 ||
+
+        ![
+            USER_ROLES.ADMIN,
+            USER_ROLES.CUSTOMER,
+        ].includes(user.role)
+    ) {
+        throw new AppError(
+            "Bạn không có quyền hủy lịch hẹn",
+            403
+        );
+    }
+
+    // Kiểm tra lại lý do nếu người dùng có cung cấp.
+    if (
+        reason !== undefined && (
+            typeof reason !== "string" ||
+
+            !reason.trim() ||
+
+            Buffer.byteLength(reason.trim(), "utf8") > 65535
+        )
+    ) {
+        throw new AppError(
+            "Lý do hủy không hợp lệ",
+            422
+        );
+    }
+
+    // Thực hiện toàn bộ nghiệp vụ trong cùng transaction.
+    const result = await runChange(
+        (tx) => cancelInTransaction(
+            user,
+            id,
+            reason?.trim(),
+            tx
+        )
+    );
+
+    // Chỉ báo lỗi hết hạn sau khi giao dịch đã commit.
+    if (result.autoExpired) {
+        throw new AppError(
+            "Lịch đã hết hạn và được tự động hủy",
+            409
+        );
+    }
+
+    return result.data;
 }

@@ -114,3 +114,43 @@ export async function saveDecision(
         cancelReason: row.cancelReason,
     };
 }
+
+// Tìm lịch hẹn theo phạm vi quyền của người yêu cầu hủy.
+// ADMIN được xem toàn bộ, CUSTOMER chỉ được xem lịch của mình.
+export function findForCancellation(
+    id,
+    customerUserId,
+    tx,
+    lock = false
+) {
+    return Appointment.findOne({
+        where: {
+            id,
+        },
+
+        include: customerUserId === null
+            ? []
+            : [
+                {
+                    association: "customer",
+
+                    attributes: [],
+
+                    required: true,
+
+                    where: {
+                        userId: customerUserId,
+                    },
+                },
+            ],
+
+        transaction: tx,
+
+        // Khóa dòng khi thực hiện lần đọc kiểm tra cuối cùng.
+        ...(lock
+            ? {
+                lock: tx.LOCK.UPDATE,
+            }
+            : {}),
+    });
+}

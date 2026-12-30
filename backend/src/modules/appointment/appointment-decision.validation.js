@@ -28,3 +28,23 @@ export const rejectAppointmentSchema =
                 ),
         }),
     });
+
+// Kiểm tra dữ liệu yêu cầu hủy lịch hẹn.
+// Service sẽ kiểm tra trường hợp bắt buộc nhập lý do.
+export const cancelAppointmentSchema =
+    appointmentDetailSchema.extend({
+        body: z.strictObject({
+            reason: z.string()
+                .trim()
+                .min(
+                    1,
+                    "Lý do hủy không được để trống"
+                )
+                .refine(
+                    (value) =>
+                        Buffer.byteLength(value, "utf8") <= 65535,
+                    "Lý do hủy vượt quá 65.535 byte"
+                )
+                .optional(),
+        }).optional(),
+    });

@@ -50,11 +50,13 @@ import {
 import {
     confirmAppointmentSchema,
     rejectAppointmentSchema,
+    cancelAppointmentSchema,
 } from "./appointment-decision.validation.js";
 
 import {
     confirmAppointment,
     rejectAppointment,
+    cancelAppointment,
 } from "./appointment-decision.controller.js";
 
 const router = Router();
@@ -183,6 +185,18 @@ router.patch(
     authorize(USER_ROLES.ADMIN),
     validate(rejectAppointmentSchema),
     rejectAppointment
+);
+
+// AP11 - CUSTOMER hủy lịch của mình hoặc ADMIN hủy lịch cho khách.
+router.patch(
+    "/:id/cancel",
+    authenticate,
+    authorize(
+        USER_ROLES.ADMIN,
+        USER_ROLES.CUSTOMER
+    ),
+    validate(cancelAppointmentSchema),
+    cancelAppointment
 );
 
 export default router;

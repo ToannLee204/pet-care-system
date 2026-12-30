@@ -9,8 +9,20 @@ import {
 } from "../../middlewares/authorize.middleware.js";
 
 import {
+    validate
+} from "../../middlewares/validate.middleware.js";
+
+import {
     USER_ROLES
 } from "../../constants/user.constant.js";
+
+import {
+    createShiftSchema,
+    getShiftsSchema,
+    getShiftByIdSchema
+} from "./shift.validation.js";
+
+import * as shiftController from "./shift.controller.js";
 
 const router = Router();
 
@@ -20,6 +32,32 @@ router.use(
     authorize(USER_ROLES.ADMIN)
 );
 
-// Các API quản lý ca làm việc sẽ được bổ sung từ bước 13.3
+// Không lưu phản hồi quản trị vào bộ nhớ đệm
+router.use((req, res, next) => {
+    res.set("Cache-Control", "no-store");
+
+    next();
+});
+
+// Tạo mới ca làm việc
+router.post(
+    "/",
+    validate(createShiftSchema),
+    shiftController.createShift
+);
+
+// Lấy danh sách, tìm kiếm và phân trang ca làm việc
+router.get(
+    "/",
+    validate(getShiftsSchema),
+    shiftController.getShifts
+);
+
+// Lấy thông tin chi tiết ca làm việc
+router.get(
+    "/:id",
+    validate(getShiftByIdSchema),
+    shiftController.getShiftById
+);
 
 export default router;

@@ -82,7 +82,18 @@ const issues = {
     OVERLAPPING_SHIFT: [
         HTTP_STATUS.CONFLICT,
         "Ca mới trùng giờ với ca khác của nhân viên."
-    ]
+    ],
+        // Không cho phép phân ca trước ngày vào làm.
+    BEFORE_HIRE_DATE: [
+        409,
+        "Không thể phân ca trước ngày vào làm của nhân viên.",
+    ],
+
+    // Không cho phép phân ca đã bắt đầu hoặc kết thúc.
+    SHIFT_ALREADY_STARTED: [
+        409,
+        "Không thể phân công ca làm việc đã bắt đầu hoặc đã kết thúc.",
+    ],
 };
 
 // Chuyển mã lỗi từ bộ quy tắc thành lỗi nghiệp vụ của hệ thống

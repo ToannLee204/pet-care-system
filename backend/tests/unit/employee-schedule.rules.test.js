@@ -8,11 +8,11 @@ import {
 // Khởi tạo quy tắc với mỗi khung giờ dài 15 phút
 const rules = createScheduleRules(15);
 
-// Dữ liệu nhân viên mẫu
 const employee = {
     id: 2,
     userId: 3,
-    status: "ACTIVE"
+    status: "ACTIVE",
+    hireDate: "2026-01-01",
 };
 
 // Ngày làm việc mẫu
@@ -64,14 +64,18 @@ const off = row(11, morning, {
 });
 
 // Hàm hỗ trợ kiểm tra điều kiện phân ca
+// Kiểm tra phân ca với thời điểm cố định trước ngày làm việc mẫu.
 function issue(shift, schedules, changes = {}) {
-    return rules.assignmentIssue({
-        employee,
-        shift,
-        workDate,
-        schedules,
-        ...changes
-    });
+    return rules.assignmentIssue(
+        {
+            employee,
+            shift,
+            workDate,
+            schedules,
+            ...changes,
+        },
+        Date.parse("2027-01-09T12:00:00+07:00")
+    );
 }
 
 // Hàm hỗ trợ kiểm tra đủ thời gian thực hiện dịch vụ

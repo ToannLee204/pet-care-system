@@ -18,7 +18,8 @@ export function lockEmployee(employeeId, transaction) {
     return Employee.findByPk(employeeId, {
         attributes: [
             "id",
-            "status"
+            "status",
+            "hireDate",
         ],
 
         transaction,

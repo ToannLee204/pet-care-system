@@ -160,14 +160,17 @@ export function createScheduleRules(slotMinutes) {
         return result;
     }
 
-    // Kiểm tra điều kiện phân ca mới hoặc cập nhật ca hiện tại
-    function assignmentIssue({
-        employee,
-        shift,
-        workDate,
-        schedules,
-        currentId = null
-    }) {
+    // Kiểm tra điều kiện phân ca mới, bật lại hoặc thay đổi ca làm việc.
+    function assignmentIssue(
+        {
+            employee,
+            shift,
+            workDate,
+            schedules,
+            currentId = null,
+        },
+        nowMs = Date.now()
+    ) {
         // Kiểm tra nhân viên tồn tại và chưa bị xóa mềm
         if (!employee || employee.deletedAt != null) {
             return "EMPLOYEE_NOT_FOUND";
@@ -191,6 +194,28 @@ export function createScheduleRules(slotMinutes) {
         // Kiểm tra thời gian của ca mẫu
         if (!isValidShiftRange(shift)) {
             return "INVALID_SHIFT_TIME";
+        }
+
+        // Kiểm tra ngày làm việc và ngày vào làm của nhân viên.
+        checkWorkDate(workDate);
+        checkWorkDate(employee.hireDate);
+
+        // Không cho phép phân ca trước ngày nhân viên bắt đầu làm việc.
+        if (workDate < employee.hireDate) {
+            return "BEFORE_HIRE_DATE";
+        }
+
+        // Kiểm tra tính hợp lệ của thời điểm hiện tại.
+        if (!Number.isFinite(nowMs)) {
+            throw new RangeError("Thời điểm kiểm tra không hợp lệ.");
+        }
+
+        // Xác định thời điểm bắt đầu ca theo múi giờ Việt Nam.
+        const shiftStart = absoluteRange(workDate, shift).start;
+
+        // Không cho phép phân công ca đã bắt đầu hoặc đã kết thúc.
+        if (shiftStart <= nowMs) {
+            return "SHIFT_ALREADY_STARTED";
         }
 
         checkId(shift.id);

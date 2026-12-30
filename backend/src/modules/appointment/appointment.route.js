@@ -51,12 +51,14 @@ import {
     confirmAppointmentSchema,
     rejectAppointmentSchema,
     cancelAppointmentSchema,
+    noShowAppointmentSchema,
 } from "./appointment-decision.validation.js";
 
 import {
     confirmAppointment,
     rejectAppointment,
     cancelAppointment,
+    markNoShow,
 } from "./appointment-decision.controller.js";
 
 import {
@@ -259,6 +261,22 @@ router.patch(
     authorize(USER_ROLES.ADMIN),
     validate(reassignSchema),
     reassignAppointment
+);
+
+// AP16 - Đánh dấu khách không đến sau thời gian chờ.
+router.patch(
+    "/:id/no-show",
+
+    authenticate,
+
+    authorize(
+        USER_ROLES.ADMIN,
+        USER_ROLES.STAFF
+    ),
+
+    validate(noShowAppointmentSchema),
+
+    markNoShow
 );
 
 export default router;

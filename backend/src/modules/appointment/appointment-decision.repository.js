@@ -2,6 +2,7 @@ import {
     Appointment,
     AppointmentHistory,
     ReservedSlot,
+    Employee,
 } from "../../models/index.js";
 
 // Đọc trước thông tin lịch để xác định nhân viên và ngày cần khóa.
@@ -152,5 +153,47 @@ export function findForCancellation(
                 lock: tx.LOCK.UPDATE,
             }
             : {}),
+    });
+}
+
+// Khóa hồ sơ nhân viên và lấy đúng lịch đang được phân công.
+export async function lockAssignedAppointment(
+    id,
+    userId,
+    tx
+) {
+    // 1. Tìm hồ sơ nhân viên đang hoạt động.
+    const employee = await Employee.findOne({
+        attributes: [
+            "id",
+        ],
+
+        where: {
+            userId,
+
+            status: "ACTIVE",
+        },
+
+        transaction: tx,
+
+        lock: tx.LOCK.SHARE,
+    });
+
+    // 2. Không có hồ sơ nhân viên hợp lệ.
+    if (!employee) {
+        return null;
+    }
+
+    // 3. Chỉ khóa lịch đang được giao cho nhân viên này.
+    return Appointment.findOne({
+        where: {
+            id,
+
+            employeeId: employee.id,
+        },
+
+        transaction: tx,
+
+        lock: tx.LOCK.UPDATE,
     });
 }

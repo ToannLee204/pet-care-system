@@ -50,3 +50,22 @@ export async function cancelAppointment(req, res) {
         data,
     });
 }
+
+// ADMIN hoặc nhân viên phụ trách đánh dấu khách không đến.
+export async function markNoShow(req, res) {
+    res.set("Cache-Control", "private, no-store");
+
+    const data = await service.markNoShow(
+        req.user,
+
+        req.validated.params.id,
+
+        req.validated.body?.note
+    );
+
+    return sendSuccess(res, {
+        message: "Đã đánh dấu khách vắng mặt",
+
+        data,
+    });
+}

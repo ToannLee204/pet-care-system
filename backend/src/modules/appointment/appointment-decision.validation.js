@@ -48,3 +48,26 @@ export const cancelAppointmentSchema =
                 .optional(),
         }).optional(),
     });
+
+// AP16 - Kiểm tra dữ liệu đánh dấu khách không đến.
+export const noShowAppointmentSchema =
+    appointmentDetailSchema.extend({
+        body: z.strictObject({
+            note: z.string()
+                .trim()
+                .min(
+                    1,
+                    "Ghi chú không được để trống"
+                )
+                .refine(
+                    (value) =>
+                        Buffer.byteLength(
+                            value,
+                            "utf8"
+                        ) <= 65535,
+
+                    "Ghi chú vượt quá 65.535 byte"
+                )
+                .optional(),
+        }).optional(),
+    });

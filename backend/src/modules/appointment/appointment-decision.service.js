@@ -25,6 +25,7 @@ import {
 import {
     isPendingExpired,
     canCustomerChange,
+    canMarkNoShow,
 } from "./appointment.rules.js";
 
 import {
@@ -641,4 +642,131 @@ export async function cancelAppointment(
     }
 
     return result.data;
+}
+
+// ADMIN hoặc STAFF đánh dấu khách hàng không đến.
+export async function markNoShow(
+    user,
+    id,
+    note
+) {
+    // 1. Kiểm tra quyền tại tầng nghiệp vụ.
+    if (
+        !Number.isSafeInteger(user?.id) ||
+
+        user.id <= 0 ||
+
+        ![
+            USER_ROLES.ADMIN,
+            USER_ROLES.STAFF,
+        ].includes(user.role)
+    ) {
+        throw new AppError(
+            "Bạn không có quyền đánh dấu vắng mặt",
+            403
+        );
+    }
+
+    // 2. Kiểm tra ghi chú nếu người dùng cung cấp.
+    if (
+        note !== undefined && (
+            typeof note !== "string" ||
+
+            !note.trim() ||
+
+            Buffer.byteLength(
+                note.trim(),
+                "utf8"
+            ) > 65535
+        )
+    ) {
+        throw new AppError(
+            "Ghi chú không hợp lệ",
+            422
+        );
+    }
+
+    // 3. Thực hiện toàn bộ nghiệp vụ trong transaction.
+    return runChange(async (tx) => {
+        // ADMIN được xử lý mọi lịch.
+        // STAFF chỉ được xử lý lịch đang được phân công.
+        const row =
+            user.role === USER_ROLES.ADMIN
+                ? await repo.lockAppointment(
+                    id,
+                    tx
+                )
+                : await repo.lockAssignedAppointment(
+                    id,
+                    user.id,
+                    tx
+                );
+
+        // 4. Kiểm tra lịch tồn tại và thuộc phạm vi quyền.
+        if (!row) {
+            throw new AppError(
+                "Không tìm thấy lịch hẹn",
+                404
+            );
+        }
+
+        // 5. Chỉ được đánh dấu lịch đã xác nhận.
+        if (row.status !== STATUS.CONFIRMED) {
+            throw new AppError(
+                "Chỉ được đánh dấu vắng mặt với lịch đã xác nhận",
+                409
+            );
+        }
+
+        // 6. Kiểm tra thú cưng chưa được tiếp nhận hoặc chăm sóc.
+        if (
+            row.checkedInAt != null ||
+
+            row.startedAt != null
+        ) {
+            throw new AppError(
+                "Thú cưng đã được tiếp nhận hoặc bắt đầu chăm sóc",
+                409
+            );
+        }
+
+        // 7. Lấy thời điểm hiện tại sau khi khóa lịch.
+        const now = new Date();
+
+        // 8. Kiểm tra thời gian chờ khách.
+        if (!canMarkNoShow(row, now)) {
+            const minutes =
+                APPOINTMENT_LIMITS.NO_SHOW_GRACE_MINUTES;
+
+            throw new AppError(
+                `Cần chờ ít nhất ${minutes} phút kể từ giờ hẹn`,
+                409
+            );
+        }
+
+        // 9. Cập nhật trạng thái, giải phóng khung giờ
+        // và ghi nhận người thực hiện.
+        return repo.saveDecision(
+            row,
+
+            {
+                status: STATUS.NO_SHOW,
+
+                expiredAt: null,
+            },
+
+            {
+                action: ACTION.STATUS_CHANGED,
+
+                changedBy: user.id,
+
+                note: note?.trim() ?? null,
+            },
+
+            // Giải phóng toàn bộ khung giờ của lịch.
+            true,
+
+            tx
+        );
+    });
 }

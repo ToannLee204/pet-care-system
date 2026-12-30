@@ -1,0 +1,36 @@
+import {
+    sendSuccess,
+} from "../../utils/api-response.util.js";
+
+import * as service from "./appointment-decision.service.js";
+
+// ADMIN xác nhận yêu cầu đặt lịch.
+export async function confirmAppointment(req, res) {
+    res.set("Cache-Control", "private, no-store");
+
+    const data = await service.confirmAppointment(
+        req.user,
+        req.validated.params.id
+    );
+
+    return sendSuccess(res, {
+        message: "Xác nhận lịch hẹn thành công",
+        data,
+    });
+}
+
+// ADMIN từ chối lịch hẹn và lưu lý do để khách xem.
+export async function rejectAppointment(req, res) {
+    res.set("Cache-Control", "private, no-store");
+
+    const data = await service.rejectAppointment(
+        req.user,
+        req.validated.params.id,
+        req.validated.body.reason
+    );
+
+    return sendSuccess(res, {
+        message: "Từ chối lịch hẹn thành công",
+        data,
+    });
+}

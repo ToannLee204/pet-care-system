@@ -47,6 +47,16 @@ import {
     getAppointmentDetail,
 } from "./appointment-read.controller.js";
 
+import {
+    confirmAppointmentSchema,
+    rejectAppointmentSchema,
+} from "./appointment-decision.validation.js";
+
+import {
+    confirmAppointment,
+    rejectAppointment,
+} from "./appointment-decision.controller.js";
+
 const router = Router();
 
 
@@ -155,6 +165,24 @@ router.get(
     ),
     validate(appointmentDetailSchema),
     getAppointmentDetail
+);
+
+// AP09 - ADMIN xác nhận lịch hẹn đang chờ duyệt.
+router.patch(
+    "/:id/confirm",
+    authenticate,
+    authorize(USER_ROLES.ADMIN),
+    validate(confirmAppointmentSchema),
+    confirmAppointment
+);
+
+// AP10 - ADMIN từ chối lịch hẹn đang chờ duyệt.
+router.patch(
+    "/:id/reject",
+    authenticate,
+    authorize(USER_ROLES.ADMIN),
+    validate(rejectAppointmentSchema),
+    rejectAppointment
 );
 
 export default router;

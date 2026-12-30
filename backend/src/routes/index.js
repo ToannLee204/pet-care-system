@@ -11,6 +11,8 @@ import serviceCategoryRoutes from "../modules/service-category/service-category.
 import serviceRoutes from "../modules/service/service.route.js";
 import servicePriceRoutes from "../modules/service-price/service-price.route.js";
 import publicRoutes from "../modules/public/public.route.js";
+import shiftRoutes from "../modules/shift/shift.route.js";
+import employeeScheduleRoutes from "../modules/employee-schedule/employee-schedule.route.js";
 const router = express.Router();
 
 router.get("/health", (req, res) => {
@@ -43,4 +45,9 @@ router.use("/service-categories",serviceCategoryRoutes);
 router.use("/services",serviceRoutes);
 // Quản lý mức giá và thời lượng dịch vụ
 router.use("/service-prices", servicePriceRoutes);
+// Quản lý ca làm việc
+router.use("/shifts", shiftRoutes);
+// Quản lý phân ca và lịch làm việc của nhân viên
+router.use("/employee-schedules", employeeScheduleRoutes);
+
 export default router;

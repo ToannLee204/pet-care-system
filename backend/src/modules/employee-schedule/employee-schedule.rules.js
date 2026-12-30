@@ -82,6 +82,11 @@ export function createScheduleRules(slotMinutes) {
             : NaN;
     }
 
+    // Kiểm tra tính hợp lệ của từng mốc giờ làm việc
+    function isValidShiftTime(time) {
+        return Number.isFinite(toMinutes(time));
+    }
+
     // Kiểm tra giờ bắt đầu và kết thúc ca làm việc
     function isValidShiftRange(shift) {
         return (
@@ -424,8 +429,9 @@ export function createScheduleRules(slotMinutes) {
         return null;
     }
 
-    // Trả về các hàm xử lý nghiệp vụ để sử dụng trong tầng Service
+    // Trả về các hàm xử lý nghiệp vụ phân ca
     return {
+        isValidShiftTime,
         isValidShiftRange,
         assignmentIssue,
         coversWorkingTime,

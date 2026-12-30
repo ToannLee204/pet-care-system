@@ -24,6 +24,13 @@ import {
     getAvailableTimes,
 } from "./appointment-availability.controller.js";
 
+import {
+    createOnlineAppointmentSchema,
+} from "./appointment-booking.validation.js";
+
+import {
+    createOnlineAppointment,
+} from "./appointment-booking.controller.js";
 
 const router = Router();
 
@@ -49,5 +56,21 @@ router.post(
     getAvailableTimes
 );
 
+// AP02 - Khách hàng gửi yêu cầu đặt lịch online.
+router.post(
+    "/",
+
+    // Yêu cầu đăng nhập.
+    authenticate,
+
+    // Chỉ cho phép khách hàng tự đặt lịch.
+    authorize(USER_ROLES.CUSTOMER),
+
+    // Kiểm tra dữ liệu đặt lịch.
+    validate(createOnlineAppointmentSchema),
+
+    // Xử lý yêu cầu đặt lịch online.
+    createOnlineAppointment
+);
 
 export default router;

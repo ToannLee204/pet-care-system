@@ -25,3 +25,13 @@ export const bookingBodySchema =
             )
             .nullish(),
     });
+
+// AP02 - Kiểm tra dữ liệu yêu cầu đặt lịch online.
+export const createOnlineAppointmentSchema = z.object({
+    // Không cho phép truyền thêm tham số truy vấn.
+    query: z.strictObject({}),
+
+    // Tái sử dụng quy tắc kiểm tra dữ liệu đặt lịch.
+    body: bookingBodySchema,
+});
+

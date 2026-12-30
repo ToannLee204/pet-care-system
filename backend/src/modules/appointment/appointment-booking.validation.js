@@ -35,3 +35,47 @@ export const createOnlineAppointmentSchema = z.object({
     body: bookingBodySchema,
 });
 
+// Kiểm tra dữ liệu khách hàng muốn được phục vụ ngay tại quầy.
+const immediateBodySchema = z.strictObject({
+    // Bắt buộc phải xác nhận yêu cầu phục vụ ngay.
+    immediate: z.literal(true),
+
+    // Tái sử dụng quy tắc kiểm tra thú cưng.
+    petId: bookingBodySchema.shape.petId,
+
+    // Tái sử dụng quy tắc kiểm tra dịch vụ.
+    serviceIds: bookingBodySchema.shape.serviceIds,
+
+    // Cho phép khách chỉ định nhân viên.
+    requestedEmployeeId:
+        bookingBodySchema.shape.requestedEmployeeId,
+
+    // Ghi chú của khách hàng.
+    customerNote:
+        bookingBodySchema.shape.customerNote,
+});
+
+
+// Tại quầy có thể đặt trước hoặc yêu cầu phục vụ ngay.
+export const walkInBodySchema = z.union([
+    bookingBodySchema,
+
+    immediateBodySchema,
+]);
+
+
+// AP03 - Kiểm tra yêu cầu đặt lịch tại quầy.
+export const createWalkInSchema = z.object({
+    query: z.strictObject({}),
+
+    body: walkInBodySchema,
+});
+
+
+// AP04 - Kiểm tra yêu cầu đặt lịch qua điện thoại.
+export const createPhoneSchema = z.object({
+    query: z.strictObject({}),
+
+    body: bookingBodySchema,
+});
+

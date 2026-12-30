@@ -31,6 +31,7 @@ import {
 
 import {
     bookingBodySchema,
+    walkInBodySchema,
 } from "./appointment-booking.validation.js";
 
 import {
@@ -40,6 +41,13 @@ import {
 import {
     selectAppointmentEmployee,
 } from "./appointment-assignment.service.js";
+
+import { SLOT_MINUTES } from "../../constants/service-price.constant.js";
+
+import {
+    buildImmediateWindow,
+    isCurrentWalkInSlot,
+} from "./appointment-walk-in.rules.js";
 
 import * as repo from "./appointment-booking.repository.js";
 
@@ -181,48 +189,82 @@ async function book(
         tx
     );
 
-    // 5. Kiểm tra thời lượng dịch vụ có vượt quá ngày làm việc.
-    const [hour, minute] = time
-        .split(":")
-        .map(Number);
+        // 5. Xác định khoảng giữ chỗ và thời gian phục vụ.
+    const immediate =
+        source === SOURCE.WALK_IN &&
+        input.immediate === true;
 
-    if (
-        hour * 60 +
-        minute +
-        appointment.totalDuration > 1440
-    ) {
-        throw new AppError(
-            "Không đủ thời gian phục vụ trong ngày.",
-            409
+    let plan;
+
+    // Khách đến cửa hàng và muốn được phục vụ ngay.
+    if (immediate) {
+        plan = buildImmediateWindow(
+            new Date(),
+            appointment.totalDuration
+        );
+
+        if (!plan) {
+            throw new AppError(
+                "Không đủ thời gian phục vụ trong ngày.",
+                409
+            );
+        }
+    } else {
+        // Đặt lịch online, qua điện thoại hoặc đặt trước tại quầy.
+        const [hour, minute] = time
+            .split(":")
+            .map(Number);
+
+        // Kiểm tra thời lượng dịch vụ có vượt ngày làm việc.
+        if (
+            hour * 60 +
+            minute +
+            appointment.totalDuration > 1440
+        ) {
+            throw new AppError(
+                "Không đủ thời gian phục vụ trong ngày.",
+                409
+            );
+        }
+
+        // Tạo các khung giờ cho lịch có thời gian bắt đầu cụ thể.
+        plan = {
+            workDate,
+
+            time,
+
+            ...buildAppointmentWindow(
+                workDate,
+                time,
+                appointment.totalDuration
+            ),
+        };
+
+        // Lịch đặt trước phải nằm trong thời gian được phép.
+        checkTime(
+            plan.startTime,
+            new Date()
         );
     }
 
-    // 6. Tính giờ bắt đầu, giờ kết thúc và các khung cần giữ.
-    const {
-        startTime,
-        endTime,
-        slotTimes,
-    } = buildAppointmentWindow(
-        workDate,
-        time,
-        appointment.totalDuration
-    );
-
-    // Kiểm tra thời điểm hiện tại.
-    checkTime(
-        startTime,
-        new Date()
-    );
-
-    // 7. Chuẩn bị dữ liệu lựa chọn nhân viên.
+    // 6. Chuẩn bị dữ liệu kiểm tra nhân viên và khung giờ.
     const selection = {
-        appointment,
-        workDate,
-        time,
+        workDate: plan.workDate,
+
+        time: plan.time,
+
         requestedEmployeeId,
+
+        // Chỉ sử dụng thời lượng đã làm tròn khi xét giờ trống.
+        appointment: {
+            ...appointment,
+
+            totalDuration:
+                plan.slotTimes.length * SLOT_MINUTES,
+        },
     };
 
-    // 8. Lựa chọn nhân viên đủ điều kiện.
+    // 7. Lựa chọn nhân viên đủ thời gian thực hiện dịch vụ.
     const employeeId =
         await selectAppointmentEmployee(
             selection,
@@ -236,15 +278,15 @@ async function book(
         );
     }
 
-    // 9. Khóa nhân viên, mẫu ca và lịch phân công.
+    // 8. Khóa nhân viên, mẫu ca và lịch phân công.
     const locked =
         await repo.lockBookingEmployee(
             employeeId,
-            workDate,
+            plan.workDate,
             tx
         );
 
-    // 10. Kiểm tra lại sau khi lấy được khóa.
+    // 9. Kiểm tra lại nhân viên và giờ trống sau khi khóa.
     if (
         !locked ||
 
@@ -261,13 +303,47 @@ async function book(
         );
     }
 
-    // 11. Lấy thời gian thực tế sau khi hoàn thành các bước khóa.
+    // 10. Lấy thời điểm hiện tại sau khi hoàn thành việc khóa.
     const now = new Date();
 
-    checkTime(
+    if (immediate) {
+        // Tính lại thời điểm phục vụ sau khi chờ transaction.
+        const current = buildImmediateWindow(
+            now,
+            appointment.totalDuration
+        );
+
+        // Nếu khung giờ đã thay đổi thì không sử dụng kết quả cũ.
+        if (
+            !current ||
+
+            current.slotTimes[0].getTime() !==
+                plan.slotTimes[0].getTime() ||
+
+            current.slotTimes.length !==
+                plan.slotTimes.length
+        ) {
+            throw new AppError(
+                "Khung giờ vừa thay đổi. Vui lòng thử lại.",
+                409
+            );
+        }
+
+        plan = current;
+    } else {
+        // Kiểm tra lại lịch đặt trước sau khi chờ khóa.
+        checkTime(
+            plan.startTime,
+            now
+        );
+    }
+
+    // 11. Lấy thời gian phục vụ thực tế và các khung cần giữ.
+    const {
         startTime,
-        now
-    );
+        endTime,
+        slotTimes,
+    } = plan;
 
     // 12. Xác định trạng thái ban đầu của lịch hẹn.
     const online = source === SOURCE.ONLINE;
@@ -362,13 +438,29 @@ async function book(
         await reception.assertActive();
     }
 
-    // 17. Kiểm tra thời gian lần cuối sau khi ghi dữ liệu.
+    // 17. Kiểm tra thời gian lần cuối trước khi commit.
     const finish = new Date();
 
-    checkTime(
-        startTime,
-        finish
-    );
+    if (immediate) {
+        // Không chốt lịch nếu đã chuyển sang khung giờ tiếp theo.
+        if (
+            !isCurrentWalkInSlot(
+                slotTimes[0],
+                finish
+            )
+        ) {
+            throw new AppError(
+                "Đã sang khung giờ tiếp theo. Vui lòng thử lại.",
+                409
+            );
+        }
+    } else {
+        // Kiểm tra giờ của các lịch đặt trước.
+        checkTime(
+            startTime,
+            finish
+        );
+    }
 
     // Không cho phép tạo lịch đã hết hạn giữ chỗ.
     if (
@@ -412,8 +504,13 @@ export async function createAppointment(
     source,
     reception = null
 ) {
+    // Chỉ kênh tại quầy mới cho phép yêu cầu phục vụ ngay.
+    const schema = source === SOURCE.WALK_IN
+        ? walkInBodySchema
+        : bookingBodySchema;
+
     // Kiểm tra dữ liệu đầu vào trước khi mở transaction.
-    const parsed = await bookingBodySchema.safeParseAsync(
+    const parsed = await schema.safeParseAsync(
         body
     );
 

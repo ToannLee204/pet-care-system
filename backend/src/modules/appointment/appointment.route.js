@@ -26,11 +26,16 @@ import {
 
 import {
     createOnlineAppointmentSchema,
+    createWalkInSchema,
+    createPhoneSchema,
 } from "./appointment-booking.validation.js";
 
 import {
     createOnlineAppointment,
+    createWalkInAppointment,
+    createPhoneAppointment,
 } from "./appointment-booking.controller.js";
+
 
 const router = Router();
 
@@ -39,38 +44,67 @@ const router = Router();
 router.post(
     "/available-times",
 
-    // Yêu cầu đăng nhập.
     authenticate,
 
-    // Chỉ cho phép các vai trò được thực hiện nghiệp vụ đặt lịch.
     authorize(
         USER_ROLES.ADMIN,
         USER_ROLES.STAFF,
         USER_ROLES.CUSTOMER
     ),
 
-    // Kiểm tra dữ liệu đầu vào.
     validate(availableTimesSchema),
 
-    // Xử lý yêu cầu tìm giờ trống.
     getAvailableTimes
 );
 
-// AP02 - Khách hàng gửi yêu cầu đặt lịch online.
+
+// AP02 - Khách hàng tự đặt lịch online.
 router.post(
     "/",
 
-    // Yêu cầu đăng nhập.
     authenticate,
 
-    // Chỉ cho phép khách hàng tự đặt lịch.
-    authorize(USER_ROLES.CUSTOMER),
+    authorize(
+        USER_ROLES.CUSTOMER
+    ),
 
-    // Kiểm tra dữ liệu đặt lịch.
     validate(createOnlineAppointmentSchema),
 
-    // Xử lý yêu cầu đặt lịch online.
     createOnlineAppointment
+);
+
+
+// AP03 - Admin hoặc nhân viên đặt lịch tại quầy.
+router.post(
+    "/walk-in",
+
+    authenticate,
+
+    authorize(
+        USER_ROLES.ADMIN,
+        USER_ROLES.STAFF
+    ),
+
+    validate(createWalkInSchema),
+
+    createWalkInAppointment
+);
+
+
+// AP04 - Admin hoặc nhân viên đặt lịch qua điện thoại.
+router.post(
+    "/phone",
+
+    authenticate,
+
+    authorize(
+        USER_ROLES.ADMIN,
+        USER_ROLES.STAFF
+    ),
+
+    validate(createPhoneSchema),
+
+    createPhoneAppointment
 );
 
 export default router;

@@ -19,7 +19,9 @@ import {
 import {
     createEmployeeScheduleSchema,
     getEmployeeSchedulesSchema,
-    getMySchedulesSchema
+    getMySchedulesSchema,
+    changeEmployeeScheduleStatusSchema,
+    changeEmployeeScheduleShiftSchema
 } from "./employee-schedule.validation.js";
 
 import * as scheduleController
@@ -76,6 +78,20 @@ adminRoutes.get(
     "/",
     validate(getEmployeeSchedulesSchema),
     scheduleController.getEmployeeSchedules
+);
+
+// Cho nhân viên nghỉ ca hoặc bật lại ca đã nghỉ
+adminRoutes.patch(
+    "/:id/status",
+    validate(changeEmployeeScheduleStatusSchema),
+    scheduleController.patchEmployeeSchedule
+);
+
+// Thay đổi ca làm việc của nhân viên
+adminRoutes.patch(
+    "/:id/shift",
+    validate(changeEmployeeScheduleShiftSchema),
+    scheduleController.patchEmployeeSchedule
 );
 
 export default router;

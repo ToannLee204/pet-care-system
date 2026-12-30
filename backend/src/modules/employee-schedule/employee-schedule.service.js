@@ -343,3 +343,294 @@ export async function getMySchedules(userId, query) {
         )
     };
 }
+
+// Ghép ngày làm việc và giờ ca theo múi giờ Việt Nam
+function scheduleTime(date, time) {
+    return new Date(
+        date + "T" + time + "+07:00"
+    );
+}
+
+// Khóa các bản ghi liên quan trước khi cập nhật phân ca
+async function lockAssignment(
+    id,
+    shiftId,
+    transaction
+) {
+    // Đọc thông tin ban đầu để xác định nhân viên và ca cần khóa
+    const before = await scheduleRepository.findSchedule(
+        id,
+        transaction
+    );
+
+    if (!before) {
+        checkIssue("SCHEDULE_NOT_FOUND");
+    }
+
+    // Khóa nhân viên trước khi khóa ca mẫu
+    const employee = await scheduleRepository.lockEmployee(
+        before.employeeId,
+        transaction
+    );
+
+    if (!employee) {
+        checkIssue("EMPLOYEE_NOT_FOUND");
+    }
+
+    // Khóa ca hiện tại và ca mới theo thứ tự ID
+    const {
+        current,
+        target
+    } = await scheduleRepository.lockScheduleShifts(
+        before.shiftId,
+        shiftId ?? before.shiftId,
+        transaction
+    );
+
+    // Kiểm tra thông tin ca mẫu
+    if (!current || !target) {
+        checkIssue("SHIFT_NOT_FOUND");
+    }
+
+    // Khóa và đọc lại bản ghi phân ca mới nhất
+    const row = await scheduleRepository.findSchedule(
+        id,
+        transaction,
+        true
+    );
+
+    if (!row) {
+        checkIssue("SCHEDULE_NOT_FOUND");
+    }
+
+    // Kiểm tra dữ liệu có bị thay đổi trong lúc chờ khóa hay không
+    if (
+        row.employeeId !== before.employeeId ||
+        row.workDate !== before.workDate ||
+        row.shiftId !== before.shiftId ||
+        row.status !== before.status ||
+        row.note !== before.note
+    ) {
+        throw new AppError(
+            "Phân công vừa thay đổi. Hãy tải lại lịch.",
+            HTTP_STATUS.CONFLICT
+        );
+    }
+
+    return {
+        row,
+        employee,
+        current,
+        target
+    };
+}
+
+// Kiểm tra lịch hẹn bị ảnh hưởng khi nghỉ ca hoặc đổi ca
+async function protectAppointments(
+    row,
+    current,
+    next,
+    transaction
+) {
+    // Xác định thời điểm bắt đầu ca hiện tại
+    const start = scheduleTime(
+        row.workDate,
+        current.startTime
+    );
+
+    // Xác định thời điểm kết thúc ca hiện tại
+    const end = scheduleTime(
+        row.workDate,
+        current.endTime
+    );
+
+    // Tìm các lịch hẹn giao với thời gian làm việc của nhân viên
+    const appointments =
+        await scheduleRepository.findOverlappingAppointments(
+            row.employeeId,
+            start,
+            end,
+            transaction
+        );
+
+    // Chuẩn bị thông tin phân ca cho bộ quy tắc nghiệp vụ
+    const schedule = {
+        employeeId: row.employeeId,
+        workDate: row.workDate,
+        shiftId: row.shiftId,
+        status: row.status,
+        shift: current
+    };
+
+    // Tái sử dụng hàm kiểm tra lịch hẹn đã xây dựng ở bước 13.1
+    const affectedId = rules.findAffectedAppointmentId(
+        schedule,
+        next,
+        appointments
+    );
+
+    // Từ chối thay đổi nếu làm gián đoạn lịch hẹn
+    if (affectedId !== null) {
+        throw new AppError(
+            `Lịch hẹn ${affectedId} bị ảnh hưởng. Cần bố trí người thay trước.`,
+            HTTP_STATUS.CONFLICT
+        );
+    }
+}
+
+// Cập nhật trạng thái hoặc thay đổi ca làm việc của nhân viên
+export async function patchEmployeeSchedule(id, body) {
+    const {
+        WORKING,
+        OFF
+    } = EMPLOYEE_SCHEDULE_STATUSES;
+
+    // Thiết lập mức cô lập giao dịch
+    const options = {
+        isolationLevel:
+            Transaction.ISOLATION_LEVELS.READ_COMMITTED
+    };
+
+    try {
+        // Thực hiện toàn bộ quá trình cập nhật trong một transaction
+        return await sequelize.transaction(
+            options,
+            async (transaction) => {
+                // Khóa các bản ghi liên quan
+                const {
+                    row,
+                    employee,
+                    current,
+                    target
+                } = await lockAssignment(
+                    id,
+                    body.shiftId,
+                    transaction
+                );
+
+                // Không cho phép đổi ca khi phân công đang nghỉ
+                if (
+                    body.shiftId !== undefined &&
+                    row.status === OFF
+                ) {
+                    throw new AppError(
+                        "Không thể đổi ca đang nghỉ.",
+                        HTTP_STATUS.CONFLICT
+                    );
+                }
+
+                // Xác định trạng thái sau khi cập nhật
+                const status = body.status ?? row.status;
+
+                // Kiểm tra trạng thái hoặc ca làm việc có thay đổi
+                const changed =
+                    status !== row.status ||
+                    target.id !== row.shiftId;
+
+                // Giữ ghi chú cũ khi client không gửi trường note
+                const note = body.note === undefined
+                    ? row.note
+                    : body.note;
+
+                // Không cập nhật database nếu dữ liệu không thay đổi
+                if (!changed && note === row.note) {
+                    return toScheduleData(row);
+                }
+
+                // Kiểm tra thời gian ca hiện tại hợp lệ
+                if (!rules.isValidShiftRange(current)) {
+                    checkIssue("INVALID_SHIFT_TIME");
+                }
+
+                // Kiểm tra điều kiện khi bật lại hoặc đổi ca
+                if (changed && status === WORKING) {
+                    // Lấy toàn bộ lịch làm việc trong ngày
+                    const schedules =
+                        await scheduleRepository.findDaySchedules(
+                            row.employeeId,
+                            row.workDate,
+                            transaction
+                        );
+
+                    // Kiểm tra trạng thái nhân viên, ca mẫu và trùng giờ
+                    // Loại chính bản ghi đang được cập nhật
+                    const issue = rules.assignmentIssue({
+                        employee,
+
+                        shift: target,
+
+                        workDate: row.workDate,
+
+                        schedules,
+
+                        currentId: row.id
+                    });
+
+                    checkIssue(issue);
+                }
+
+                // Kiểm tra lịch hẹn khi cho nghỉ hoặc thay đổi ca
+                if (changed && row.status === WORKING) {
+                    await protectAppointments(
+                        row,
+                        current,
+                        status === OFF ? null : target,
+                        transaction
+                    );
+                }
+
+                // Xác định thời điểm hiện tại
+                const now = Date.now();
+
+                // Xác định thời gian bắt đầu của ca cũ
+                const currentStart = scheduleTime(
+                    row.workDate,
+                    current.startTime
+                );
+
+                // Xác định thời gian bắt đầu của ca mới
+                const targetStart = scheduleTime(
+                    row.workDate,
+                    target.startTime
+                );
+
+                // Bảo vệ lịch sử và các phân công đã bắt đầu
+                if (
+                    currentStart.getTime() <= now ||
+                    targetStart.getTime() <= now
+                ) {
+                    throw new AppError(
+                        "Chỉ được sửa phân công chưa bắt đầu.",
+                        HTTP_STATUS.CONFLICT
+                    );
+                }
+
+                // Lưu thông tin phân ca sau khi kiểm tra thành công
+                const saved =
+                    await scheduleRepository.saveSchedule(
+                        row,
+                        {
+                            status,
+
+                            shiftId: target.id,
+
+                            note
+                        },
+                        transaction
+                    );
+
+                // Chuẩn hóa dữ liệu trả về
+                return toScheduleData(saved);
+            }
+        );
+
+    } catch (error) {
+        // Xử lý trường hợp vi phạm khóa duy nhất của database
+        if (error instanceof UniqueConstraintError) {
+            checkIssue("DUPLICATE_SCHEDULE");
+        }
+
+        // Chuyển các lỗi khác đến middleware xử lý lỗi chung
+        throw error;
+    }
+}

@@ -9,7 +9,8 @@ import {
 import {
     Employee,
     EmployeeSchedule,
-    Shift
+    Shift,
+    Appointment
 } from "../../models/index.js";
 
 // Tìm và khóa bản ghi nhân viên trước khi thực hiện phân ca
@@ -265,5 +266,111 @@ export function findMySchedules(
             "workDate",
             "status"
         ]
+    });
+}
+
+// Tìm bản ghi phân ca theo ID
+// Cho phép khóa bản ghi khi thực hiện cập nhật
+export function findSchedule(
+    id,
+    transaction,
+    forUpdate = false
+) {
+    return EmployeeSchedule.findByPk(id, {
+        transaction,
+
+        lock: forUpdate
+            ? transaction.LOCK.UPDATE
+            : false
+    });
+}
+
+// Khóa ca mẫu hiện tại và ca mẫu mới trước khi thay đổi phân công
+export async function lockScheduleShifts(
+    oldId,
+    newId,
+    transaction
+) {
+    // Loại bỏ ID trùng khi chỉ thay đổi trạng thái
+    const ids = [
+        ...new Set([oldId, newId])
+    ];
+
+    const shifts = new Map();
+
+    // Khóa theo ID tăng dần để hạn chế deadlock
+    ids.sort((a, b) => a - b);
+
+    for (const id of ids) {
+        const shift = await Shift.findByPk(id, {
+            attributes: [
+                "id",
+                "startTime",
+                "endTime",
+                "status",
+                "deletedAt"
+            ],
+
+            // Đọc được ca cũ kể cả khi đã bị xóa mềm
+            paranoid: false,
+
+            transaction,
+
+            lock: transaction.LOCK.UPDATE
+        });
+
+        shifts.set(id, shift);
+    }
+
+    return {
+        current: shifts.get(oldId),
+        target: shifts.get(newId)
+    };
+}
+
+// Tìm và khóa các lịch hẹn có thời gian giao với ca hiện tại
+export function findOverlappingAppointments(
+    employeeId,
+    start,
+    end,
+    transaction
+) {
+    return Appointment.findAll({
+        attributes: [
+            "id",
+            "employeeId",
+            "startTime",
+            "endTime",
+            "status"
+        ],
+
+        where: {
+            employeeId,
+
+            // Lịch hẹn bắt đầu trước thời điểm kết thúc ca
+            startTime: {
+                [Op.lt]: end
+            },
+
+            // Lịch hẹn kết thúc sau thời điểm bắt đầu ca
+            endTime: {
+                [Op.gt]: start
+            }
+        },
+
+        transaction,
+
+        lock: transaction.LOCK.UPDATE
+    });
+}
+
+// Cập nhật thông tin trên bản ghi phân ca đã được khóa
+export function saveSchedule(
+    row,
+    changes,
+    transaction
+) {
+    return row.update(changes, {
+        transaction
     });
 }

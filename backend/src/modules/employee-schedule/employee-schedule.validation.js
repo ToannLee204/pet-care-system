@@ -104,3 +104,14 @@ export const changeEmployeeScheduleStatusSchema = z.object({
         note: scheduleTextSchema
     })
 });
+
+// Kiểm tra dữ liệu thay đổi ca làm việc của nhân viên
+export const changeEmployeeScheduleShiftSchema = z.object({
+    params: idParamsSchema,
+
+    body: z.strictObject({
+        shiftId: idSchema,
+
+        note: scheduleTextSchema
+    })
+});

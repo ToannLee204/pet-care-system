@@ -64,3 +64,28 @@ export async function getMySchedules(req, res) {
         ...result
     });
 }
+
+// Tiếp nhận yêu cầu nghỉ ca, bật lại hoặc thay đổi ca làm việc
+export async function patchEmployeeSchedule(req, res) {
+    const {
+        params,
+        body
+    } = req.validated;
+
+    // Gọi Service xử lý cập nhật phân ca
+    const data = await scheduleService.patchEmployeeSchedule(
+        params.id,
+        body
+    );
+
+    // Không lưu dữ liệu phân ca vào bộ nhớ đệm
+    res.set("Cache-Control", "private, no-store");
+
+    return sendSuccess(res, {
+        statusCode: HTTP_STATUS.OK,
+
+        message: "Cập nhật phân ca thành công.",
+
+        data
+    });
+}

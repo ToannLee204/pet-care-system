@@ -22,6 +22,7 @@ export function findPet(
 
         attributes: [
             "id",
+            "customerId",
             "name",
             "weight",
             "furType",

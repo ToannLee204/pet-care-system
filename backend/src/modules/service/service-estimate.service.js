@@ -279,72 +279,113 @@ function summarize(pet, items, prices) {
 }
 
 // ES01 - Tính giá và thời lượng dự kiến cho thú cưng
-export async function estimate(
+// Tính báo giá bằng transaction do bên gọi quản lý.
+export async function estimateInTransaction(
     user,
     { petId, serviceIds },
-    reception
+    reception,
+    transaction
 ) {
-    // Xác định phạm vi khách hàng
-    const scope = customerScope(
-        user,
-        reception
-    );
+    // Bắt buộc sử dụng transaction đang hoạt động.
+    if (!transaction || transaction.finished) {
+        throw new TypeError(
+            "Cần transaction đang hoạt động để báo giá."
+        );
+    }
 
-    // Kiểm tra phiên tiếp nhận trước khi truy vấn
+    // Xác định phạm vi khách hàng theo vai trò.
+    const scope = customerScope(user, reception);
+
+    // Kiểm tra phiên tiếp nhận của nhân viên.
     if (user.role === USER_ROLES.STAFF) {
         await reception.assertActive();
     }
 
-    // Đọc nhất quán thông tin thú cưng, dịch vụ và giá
+    // Tìm thú cưng thuộc đúng phạm vi được phép truy cập.
+    const pet = await repo.findPet(
+        petId,
+        scope,
+        transaction
+    );
+
+    // Kiểm tra hồ sơ thú cưng và điều kiện báo giá.
+    checkPet(pet);
+
+    // Kiểm tra thông tin chủ sở hữu được truy vấn từ Database.
+    if (
+        !Number.isInteger(pet.customerId) ||
+        pet.customerId <= 0
+    ) {
+        throw new Error(
+            "Truy vấn thú cưng thiếu customerId hợp lệ."
+        );
+    }
+
+    // Lấy thông tin dịch vụ và các thành phần combo.
+    const rows = await repo.findSelection(
+        serviceIds,
+        transaction
+    );
+
+    // Kiểm tra trạng thái dịch vụ và dịch vụ bị chọn trùng.
+    const items = checkSelection(
+        rows,
+        serviceIds
+    );
+
+    // Truy vấn bảng giá phù hợp với thú cưng.
+    const prices = await repo.findPrices(
+        serviceIds,
+        pet,
+        transaction
+    );
+
+    // Tính tổng tiền, tổng thời lượng và số khung giờ.
+    const quote = summarize(
+        pet,
+        items,
+        prices
+    );
+
+    // Kiểm tra lại phiên tiếp nhận trước khi trả kết quả.
+    if (user.role === USER_ROLES.STAFF) {
+        await reception.assertActive();
+    }
+
+    return {
+        customerId: pet.customerId,
+        quote,
+    };
+}
+
+
+// Báo giá dịch vụ cho API ES01.
+export async function estimate(
+    user,
+    selection,
+    reception
+) {
+    // Tạo transaction đọc nhất quán cho API báo giá.
     const result = await sequelize.transaction(
         {
             isolationLevel:
                 Transaction.ISOLATION_LEVELS.REPEATABLE_READ,
         },
-
         async (transaction) => {
-            // Bước 1 - Lấy thông tin thú cưng
-            const pet = await repo.findPet(
-                petId,
-                scope,
+            return estimateInTransaction(
+                user,
+                selection,
+                reception,
                 transaction
-            );
-
-            // Bước 2 - Kiểm tra hồ sơ thú cưng
-            checkPet(pet);
-
-            // Bước 3 - Lấy dịch vụ và thành phần combo
-            const rows = await repo.findSelection(
-                serviceIds,
-                transaction
-            );
-
-            // Bước 4 - Kiểm tra dịch vụ bị trùng
-            const items = checkSelection(
-                rows,
-                serviceIds
-            );
-
-            // Bước 5 - Tra giá phù hợp
-            const prices = await repo.findPrices(
-                serviceIds,
-                pet,
-                transaction
-            );
-
-            // Bước 6 - Tổng hợp kết quả
-            return summarize(
-                pet,
-                items,
-                prices
             );
         }
     );
 
-    // Kiểm tra lại phiên tiếp nhận trước khi trả dữ liệu
+    // Kiểm tra lại phiên tiếp nhận sau khi hoàn thành truy vấn.
     if (user.role === USER_ROLES.STAFF) {
         await reception.assertActive();
     }
 
-    return result;
+    // Giữ nguyên cấu trúc phản hồi của API báo giá.
+    return result.quote;
 }

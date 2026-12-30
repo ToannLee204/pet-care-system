@@ -12,6 +12,17 @@ import {
     USER_ROLES
 } from "../../constants/user.constant.js";
 
+import {
+    validate
+} from "../../middlewares/validate.middleware.js";
+
+import {
+    createEmployeeScheduleSchema
+} from "./employee-schedule.validation.js";
+
+import * as scheduleController
+    from "./employee-schedule.controller.js";
+
 const router = Router();
 
 // Khởi tạo nhóm API lịch làm việc cá nhân
@@ -45,5 +56,11 @@ router.use(
 // Các API cá nhân sẽ được khai báo bằng personalRoutes
 
 // Các API quản trị sẽ được khai báo bằng adminRoutes
+// Phân ca làm việc cho nhân viên
+adminRoutes.post(
+    "/",
+    validate(createEmployeeScheduleSchema),
+    scheduleController.createEmployeeSchedule
+);
 
 export default router;

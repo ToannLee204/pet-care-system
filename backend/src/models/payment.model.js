@@ -1,6 +1,20 @@
 import { DataTypes } from "sequelize";
 import sequelize from "../config/database.js";
+import {
+    PAYMENT_METHODS,
+} from "../constants/payment.constant.js";
+import {
+    MONEY_AMOUNT_PATTERN,
+} from "../constants/money.constant.js";
 
+// Danh sách phương thức thanh toán được database hỗ trợ
+const paymentMethods = Object.values(PAYMENT_METHODS);
+// Các thuộc tính phải được kiểm tra cùng nhau khi xác nhận thanh toán
+const PAYMENT_CONFIRMATION_FIELDS = Object.freeze([
+    "paymentMethod",
+    "confirmedBy",
+    "transactionCode",
+]);
 const Payment = sequelize.define(
   "Payment",
   {
@@ -22,44 +36,63 @@ const Payment = sequelize.define(
       onDelete: "RESTRICT",
     },
 
+    // Phương thức thanh toán của hóa đơn
     paymentMethod: {
-      type: DataTypes.ENUM(
-        "CASH",
-        "BANK_TRANSFER"
-      ),
-      allowNull: false,
-      validate: {
-        isIn: [["CASH", "BANK_TRANSFER"]],
-      },
+        type: DataTypes.ENUM(...paymentMethods),
+        allowNull: false,
+
+        validate: {
+            isIn: {
+                args: [paymentMethods],
+                msg: "Phương thức thanh toán không hợp lệ.",
+            },
+        },
     },
 
+    // Số tiền thực tế đã thanh toán theo đơn vị VNĐ
     amount: {
-      type: DataTypes.DECIMAL(12, 0),
-      allowNull: false,
-      validate: {
-        isInt: true,
-        min: 0,
-      },
+        type: DataTypes.DECIMAL(12, 0),
+        allowNull: false,
+
+        validate: {
+            is: {
+                args: MONEY_AMOUNT_PATTERN,
+                msg: "Số tiền thanh toán phải là số nguyên không âm và không vượt quá 12 chữ số.",
+            },
+        },
     },
 
+    // Mã giao dịch dùng để đối soát khoản thanh toán
     transactionCode: {
-      type: DataTypes.STRING(100),
-      allowNull: true,
-      unique: true,
-      validate: {
-        notEmpty: true,
-      },
+        type: DataTypes.STRING(100),
+        allowNull: true,
+        unique: true,
+
+        validate: {
+            notEmpty: true,
+            len: [1, 100],
+        },
     },
 
+    // Tài khoản xác nhận khoản thu thủ công
+    // Thanh toán VNPay được hệ thống xác nhận tự động
     confirmedBy: {
-      type: DataTypes.INTEGER.UNSIGNED,
-      allowNull: false,
-      references: {
-        model: "users",
-        key: "id",
-      },
-      onUpdate: "CASCADE",
-      onDelete: "RESTRICT",
+        type: DataTypes.INTEGER.UNSIGNED,
+        allowNull: true,
+
+        references: {
+            model: "users",
+            key: "id",
+        },
+
+        onUpdate: "CASCADE",
+        onDelete: "RESTRICT",
+
+        validate: {
+            isInt: true,
+            min: 1,
+            max: 4294967295,
+        },
     },
 
     paidAt: {
@@ -79,6 +112,68 @@ const Payment = sequelize.define(
     underscored: true,
     updatedAt: false,
 
+    // Kiểm tra tính nhất quán giữa phương thức và người xác nhận
+    validate: {
+        // Kiểm tra tính nhất quán của thông tin xác nhận thanh toán
+        checkPaymentConfirmation() {
+            // Với bản ghi đã tồn tại, chỉ kiểm tra khi thay đổi
+            // một trong các thuộc tính liên quan đến xác nhận
+            if (!this.isNewRecord) {
+                const hasConfirmationChanges =
+                    PAYMENT_CONFIRMATION_FIELDS.some(
+                        (field) => this.changed(field)
+                    );
+
+                // Cho phép cập nhật ghi chú trên instance tải thiếu trường
+                if (!hasConfirmationChanges) {
+                    return;
+                }
+
+                // Phân biệt thuộc tính chưa được tải với giá trị NULL thực tế
+                const hasMissingFields =
+                    PAYMENT_CONFIRMATION_FIELDS.some(
+                        (field) => this.getDataValue(field) === undefined
+                    );
+
+                if (hasMissingFields) {
+                    throw new Error(
+                        "Cần tải đầy đủ thông tin xác nhận trước khi cập nhật thanh toán."
+                    );
+                }
+            }
+
+            // Thanh toán qua VNPay do hệ thống xác nhận tự động
+            if (this.paymentMethod === PAYMENT_METHODS.VNPAY) {
+                if (this.confirmedBy != null) {
+                    throw new Error(
+                        "Thanh toán VNPay không được có người xác nhận thủ công."
+                    );
+                }
+
+                if (
+                    typeof this.transactionCode !== "string" ||
+                    !this.transactionCode.trim()
+                ) {
+                    throw new Error(
+                        "Thanh toán VNPay phải có mã giao dịch."
+                    );
+                }
+            }
+
+            // Thanh toán thủ công phải có tài khoản xác nhận
+            if (
+                this.paymentMethod === PAYMENT_METHODS.CASH ||
+                this.paymentMethod === PAYMENT_METHODS.BANK_TRANSFER
+            ) {
+                if (this.confirmedBy == null) {
+                    throw new Error(
+                        "Thanh toán thủ công phải có người xác nhận."
+                    );
+                }
+            }
+        },
+    },
+
     indexes: [
       {
         name: "idx_payments_paid_at",
@@ -91,5 +186,71 @@ const Payment = sequelize.define(
     ],
   }
 );
+
+// Lưu phương thức cập nhật gốc của Sequelize
+const originalPaymentUpdate = Payment.update;
+
+// Bảo vệ việc cập nhật từng phần các trường xác nhận thanh toán
+Payment.update = async function (values, options = {}) {
+    const updatesConfirmation =
+        PAYMENT_CONFIRMATION_FIELDS.some(
+            (field) => Object.hasOwn(values, field)
+        );
+
+    // Giữ nguyên cách cập nhật của Sequelize với các trường độc lập
+    if (!updatesConfirmation) {
+        return originalPaymentUpdate.call(
+            this,
+            values,
+            options
+        );
+    }
+
+    // Chỉ cho phép thay đổi thông tin xác nhận của một khoản thu
+    const where = options.where;
+
+    if (
+        !where ||
+        Reflect.ownKeys(where).length !== 1 ||
+        !["number", "string"].includes(typeof where.id) ||
+        !/^[1-9]\d{0,9}$/.test(String(where.id)) ||
+        Number(where.id) > 4294967295 ||
+        options.fields
+    ) {
+        throw new Error(
+            "Cần cập nhật thông tin xác nhận theo một ID thanh toán hợp lệ."
+        );
+    }
+
+    // Tải đầy đủ khoản thanh toán và khóa dòng trước khi cập nhật
+    const updateWithLock = async (transaction) => {
+        const payment = await this.findByPk(where.id, {
+            transaction,
+            lock: transaction.LOCK.UPDATE,
+        });
+
+        // Giữ định dạng kết quả cập nhật của Sequelize trên MariaDB
+        if (!payment) {
+            return [0];
+        }
+
+        // Cập nhật trên instance đầy đủ để validation liên trường
+        // có đủ dữ liệu hiện tại và dữ liệu mới
+        await payment.update(values, {
+            transaction,
+            validate: true,
+        });
+
+        return [1];
+    };
+
+    // Sử dụng transaction hiện có nếu được truyền từ Service
+    if (options.transaction) {
+        return updateWithLock(options.transaction);
+    }
+
+    // Tạo transaction riêng khi chưa có giao dịch bên ngoài
+    return this.sequelize.transaction(updateWithLock);
+};
 
 export default Payment;

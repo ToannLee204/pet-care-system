@@ -1,6 +1,8 @@
 import { DataTypes } from "sequelize";
 import sequelize from "../config/database.js";
-
+import {
+    MONEY_AMOUNT_PATTERN,
+} from "../constants/money.constant.js";
 const Invoice = sequelize.define(
   "Invoice",
   {
@@ -35,8 +37,10 @@ const Invoice = sequelize.define(
       type: DataTypes.DECIMAL(12, 0),
       allowNull: false,
       validate: {
-        isInt: true,
-        min: 0,
+          is: {
+              args: MONEY_AMOUNT_PATTERN,
+              msg: "Tổng tiền hóa đơn phải là số nguyên không âm và không vượt quá 12 chữ số.",
+          },
       },
     },
 

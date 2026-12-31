@@ -26,6 +26,7 @@ import CareImage from "./care-image.model.js";
 
 import Invoice from "./invoice.model.js";
 import Payment from "./payment.model.js";
+import PaymentTransaction from "./payment-transaction.model.js";
 import Review from "./review.model.js";
 
 // ==========================================
@@ -576,22 +577,59 @@ Payment.belongsTo(Invoice, {
   onDelete: "RESTRICT",
 });
 
+
+// ============================================================
+// QUAN HỆ GIỮA HÓA ĐƠN VÀ GIAO DỊCH THANH TOÁN
+// ============================================================
+
+// Một hóa đơn có thể có nhiều lần thử thanh toán trực tuyến
+Invoice.hasMany(PaymentTransaction, {
+    as: "paymentTransactions",
+
+    foreignKey: "invoiceId",
+
+    onUpdate: "CASCADE",
+    onDelete: "RESTRICT",
+});
+
+// Mỗi giao dịch thanh toán thuộc về một hóa đơn
+PaymentTransaction.belongsTo(Invoice, {
+    as: "invoice",
+
+    foreignKey: "invoiceId",
+
+    onUpdate: "CASCADE",
+    onDelete: "RESTRICT",
+});
+
 // ==========================================
 // USER - PAYMENT
 // ==========================================
 
+// Một tài khoản có thể xác nhận nhiều khoản thanh toán
 User.hasMany(Payment, {
-  foreignKey: "confirmedBy",
-  as: "confirmedPayments",
-  onUpdate: "CASCADE",
-  onDelete: "RESTRICT",
+    as: "confirmedPayments",
+
+    foreignKey: {
+        name: "confirmedBy",
+        allowNull: true,
+    },
+
+    onUpdate: "CASCADE",
+    onDelete: "RESTRICT",
 });
 
+// Khoản thanh toán thủ công thuộc về tài khoản xác nhận
 Payment.belongsTo(User, {
-  foreignKey: "confirmedBy",
-  as: "confirmedByUser",
-  onUpdate: "CASCADE",
-  onDelete: "RESTRICT",
+    as: "confirmedByUser",
+
+    foreignKey: {
+        name: "confirmedBy",
+        allowNull: true,
+    },
+
+    onUpdate: "CASCADE",
+    onDelete: "RESTRICT",
 });
 
 // ==========================================
@@ -688,7 +726,7 @@ export {
   // Invoice and payment management
   Invoice,
   Payment,
-
+  PaymentTransaction,
   // Review management
   Review,
 };

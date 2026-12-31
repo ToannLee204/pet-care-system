@@ -188,6 +188,7 @@ export function findDetail(scope, id, transaction) {
             "completedAt",
             "cancelledAt",
             "updatedAt",
+            "arrivedAt",
 
             // Thông tin quản trị.
             ...(admin ? [

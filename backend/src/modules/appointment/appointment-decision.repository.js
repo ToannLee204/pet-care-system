@@ -197,3 +197,39 @@ export async function lockAssignedAppointment(
         lock: tx.LOCK.UPDATE,
     });
 }
+
+// Ghi nhận thời điểm khách đến và lưu lịch sử thao tác.
+export async function saveArrival(row, arrivedAt, userId, tx) {
+    await Appointment.update(
+        {
+            arrivedAt,
+        },
+        {
+            where: {
+                id: row.id,
+            },
+            transaction: tx,
+        }
+    );
+
+    await AppointmentHistory.create(
+        {
+            appointmentId: row.id,
+            changedBy: userId,
+            action: "STATUS_CHANGED",
+            oldStatus: row.status,
+            newStatus: row.status,
+            oldData: {
+                arrivedAt: null,
+            },
+            newData: {
+                event: "ARRIVED",
+                arrivedAt,
+            },
+            note: "Khách hàng đã đến cửa hàng.",
+        },
+        {
+            transaction: tx,
+        }
+    );
+}

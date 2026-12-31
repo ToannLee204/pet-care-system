@@ -69,3 +69,18 @@ export async function markNoShow(req, res) {
         data,
     });
 }
+
+// Xác nhận khách hàng đã đến cửa hàng.
+export async function markArrival(req, res) {
+    const data = await service.markArrival(
+        req.user,
+        req.validated.params.id
+    );
+
+    res.set("Cache-Control", "private, no-store");
+
+    return sendSuccess(res, {
+        message: "Xác nhận khách hàng đã đến thành công.",
+        data,
+    });
+}

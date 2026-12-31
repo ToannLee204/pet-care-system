@@ -733,6 +733,14 @@ export async function markNoShow(
         // 7. Lấy thời điểm hiện tại sau khi khóa lịch.
         const now = new Date();
 
+        // Không được đánh dấu vắng mặt khi khách đã đến cửa hàng.
+        if (row.arrivedAt !== null) {
+            throw new AppError(
+                "Khách hàng đã đến cửa hàng, không thể đánh dấu vắng mặt.",
+                409
+            );
+        }
+
         // 8. Kiểm tra thời gian chờ khách.
         if (!canMarkNoShow(row, now)) {
             const minutes =
@@ -768,5 +776,99 @@ export async function markNoShow(
 
             tx
         );
+    });
+}
+
+// Kiểm tra hai thời điểm có cùng ngày theo giờ Việt Nam.
+function sameBusinessDay(a, b) {
+    const offset = 7 * 60 * 60 * 1000;
+    const dayMs = 24 * 60 * 60 * 1000;
+
+    const firstDay = Math.floor(
+        (new Date(a).getTime() + offset) / dayMs
+    );
+
+    const secondDay = Math.floor(
+        (new Date(b).getTime() + offset) / dayMs
+    );
+
+    return firstDay === secondDay;
+}
+
+// Xác nhận khách hàng và thú cưng đã đến cửa hàng.
+export async function markArrival(user, id) {
+    // Kiểm tra vai trò người thực hiện.
+    if (![USER_ROLES.ADMIN, USER_ROLES.STAFF].includes(user.role)) {
+        throw new AppError(
+            "Bạn không có quyền xác nhận khách đến.",
+            403
+        );
+    }
+
+    // Khóa lịch hẹn và thực hiện trong cùng giao dịch.
+    return runChange(async (tx) => {
+        // Nhân viên chỉ được thao tác trên lịch đang được giao.
+        const row = user.role === USER_ROLES.ADMIN
+            ? await repo.lockAppointment(id, tx)
+            : await repo.lockAssignedAppointment(id, user.id, tx);
+
+        // Kiểm tra lịch hẹn tồn tại và thuộc phạm vi được phép.
+        if (!row) {
+            throw new AppError(
+                "Không tìm thấy lịch hẹn.",
+                404
+            );
+        }
+
+        // Chỉ xác nhận khách đến đối với lịch đã được duyệt.
+        if (row.status !== "CONFIRMED") {
+            throw new AppError(
+                "Chỉ được xác nhận khách đến khi lịch đã được xác nhận.",
+                409
+            );
+        }
+
+        // Ngăn xác nhận lại khi đã tiếp nhận hoặc bắt đầu chăm sóc.
+        if (row.checkedInAt || row.startedAt) {
+            throw new AppError(
+                "Thú cưng đã được tiếp nhận hoặc đang chăm sóc.",
+                409
+            );
+        }
+
+        // Không cho phép ghi nhận khách đến nhiều lần.
+        if (row.arrivedAt !== null) {
+            throw new AppError(
+                "Khách hàng đã được ghi nhận có mặt.",
+                409
+            );
+        }
+
+        // Lấy thời gian máy chủ với độ chính xác đến giây.
+        const arrivedAt = new Date(
+            Math.floor(Date.now() / 1000) * 1000
+        );
+
+        // Chỉ ghi nhận khách đến trong ngày hẹn.
+        if (!sameBusinessDay(row.startTime, arrivedAt)) {
+            throw new AppError(
+                "Chỉ được xác nhận khách đến trong ngày hẹn.",
+                409
+            );
+        }
+
+        // Cập nhật thời điểm có mặt và lịch sử.
+        await repo.saveArrival(
+            row,
+            arrivedAt,
+            user.id,
+            tx
+        );
+
+        return {
+            id: row.id,
+            status: row.status,
+            arrivedAt,
+        };
     });
 }

@@ -81,6 +81,14 @@ import {
     reassignAppointment,
 } from "./appointment-reassignment.controller.js";
 
+import {
+    markArrival,
+} from "./appointment-decision.controller.js";
+
+import {
+    arrivalAppointmentSchema,
+} from "./appointment-decision.validation.js";
+
 const router = Router();
 
 
@@ -277,6 +285,15 @@ router.patch(
     validate(noShowAppointmentSchema),
 
     markNoShow
+);
+
+// AP17 - Xác nhận khách hàng đã đến cửa hàng.
+router.patch(
+    "/:id/arrival",
+    authenticate,
+    authorize(USER_ROLES.ADMIN, USER_ROLES.STAFF),
+    validate(arrivalAppointmentSchema),
+    markArrival
 );
 
 export default router;

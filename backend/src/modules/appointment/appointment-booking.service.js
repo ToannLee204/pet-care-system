@@ -386,6 +386,12 @@ async function book(
             ? null
             : now,
 
+        // Khách sử dụng dịch vụ ngay tại quầy đã có mặt.
+        arrivedAt:
+            source === BOOKING_SOURCES.WALK_IN && immediate
+                ? now
+                : null,
+
         createdAt: now,
     };
 

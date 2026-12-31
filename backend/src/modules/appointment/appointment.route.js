@@ -89,6 +89,14 @@ import {
     arrivalAppointmentSchema,
 } from "./appointment-decision.validation.js";
 
+import {
+    checkInAppointment,
+} from "./appointment-check-in.controller.js";
+
+import {
+    checkInAppointmentSchema,
+} from "./appointment-check-in.validation.js";
+
 const router = Router();
 
 
@@ -294,6 +302,15 @@ router.patch(
     authorize(USER_ROLES.ADMIN, USER_ROLES.STAFF),
     validate(arrivalAppointmentSchema),
     markArrival
+);
+
+// AP18 - Tiếp nhận thú cưng tại cửa hàng.
+router.patch(
+    "/:id/check-in",
+    authenticate,
+    authorize(USER_ROLES.ADMIN, USER_ROLES.STAFF),
+    validate(checkInAppointmentSchema),
+    checkInAppointment
 );
 
 export default router;

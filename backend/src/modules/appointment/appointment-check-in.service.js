@@ -13,6 +13,10 @@ import {
     createScheduleRules,
 } from "../employee-schedule/employee-schedule.rules.js";
 
+import {
+    runChange,
+} from "./appointment-decision.service.js";
+
 import * as repo from "./appointment-check-in.repository.js";
 
 // Tái sử dụng quy tắc kiểm tra ca làm việc của phần 13.
@@ -205,4 +209,32 @@ export async function prepareCheckIn(user, id, tx) {
         serviceEnd: new Date(end),
         slotTimes,
     };
+}
+
+// Tiếp nhận thú cưng khi thông tin thực tế khớp báo giá đã chốt.
+export function checkInAppointment(user, id, body) {
+    return runChange(async (tx) => {
+        // Kiểm tra quyền, trạng thái, ca làm và khung giờ.
+        const plan = await prepareCheckIn(user, id, tx);
+
+        const { row } = plan;
+
+        // Đối chiếu cân nặng và loại lông thực tế.
+        if (
+            Number(row.weight) !== body.weight ||
+            row.furType !== body.furType
+        ) {
+            throw new AppError(
+                "Cần kiểm tra lại báo giá và thời lượng trước khi tiếp nhận.",
+                409
+            );
+        }
+
+        // Lưu kết quả tiếp nhận và lịch sử.
+        return repo.saveCheckIn(
+            plan,
+            user.id,
+            tx
+        );
+    });
 }

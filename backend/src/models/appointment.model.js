@@ -1,6 +1,8 @@
 import { DataTypes } from "sequelize";
 import sequelize from "../config/database.js";
-
+import {
+    SLOT_MINUTES,
+} from "../constants/service-price.constant.js";
 export const APPOINTMENT_STATUSES = [
   "PENDING",
   "CONFIRMED",
@@ -97,36 +99,38 @@ const Appointment = sequelize.define(
       allowNull: false,
 
       validate: {
-        // Kiểm tra thời gian bắt đầu lịch hẹn
+        // Kiểm tra giờ hẹn hoặc thời điểm tiếp nhận thực tế.
         isValidStartTime(value) {
             if (
                 !(value instanceof Date) ||
-                !Number.isFinite(value.getTime())
+                !Number.isFinite(value.getTime()) ||
+                value.getUTCMilliseconds() !== 0
             ) {
-                throw new Error(
-                    "Thời gian bắt đầu không hợp lệ."
-                );
+                throw new Error("Thời điểm bắt đầu không hợp lệ.");
             }
 
-            // Database lưu thời gian chính xác đến giây
-            if (value.getUTCMilliseconds() !== 0) {
-                throw new Error(
-                    "Thời gian bắt đầu không được có mili giây."
-                );
-            }
+            // Cho phép giờ bắt đầu thực tế trùng thời điểm check-in.
+            const atCheckIn =
+                [
+                    "CHECKED_IN",
+                    "IN_PROGRESS",
+                    "READY_FOR_PICKUP",
+                    "COMPLETED",
+                ].includes(this.status) &&
+                this.checkedInAt instanceof Date &&
+                this.checkedInAt.getTime() === value.getTime();
 
-            // Khách đến trực tiếp có thể được phục vụ ngay
-            if (this.bookingSource === "WALK_IN") {
+            if (this.bookingSource === "WALK_IN" || atCheckIn) {
                 return;
             }
 
-            // Lịch online và điện thoại phải theo mốc 15 phút
+            // Lịch đặt trước vẫn phải đúng mốc 15 phút.
             if (
-                value.getUTCMinutes() % 15 !== 0 ||
+                value.getUTCMinutes() % SLOT_MINUTES !== 0 ||
                 value.getUTCSeconds() !== 0
             ) {
                 throw new Error(
-                    "Thời gian bắt đầu phải theo mốc 15 phút."
+                    "Giờ đặt trước phải đúng mốc 15 phút."
                 );
             }
         },

@@ -1072,184 +1072,316 @@ test(
     }
 );
 
-// Kiểm tra đặt tại quầy, qua điện thoại và đánh dấu vắng mặt.
 test(
     "02 - WALK_IN, PHONE, phiên tiếp nhận và NO_SHOW",
     async () => {
-        const phone = booking(
-            p1,
-            2,
-            "10:00",
-            e1
-        );
+        const originalTime = Date.now();
+        // Lưu token ban đầu để khôi phục sau khi kiểm thử.
+        const originalTokens = {
+            ...tokens,
+        };
+        try {
+            const phone = booking(
+                p1,
+                2,
+                "10:00",
+                e1
+            );
 
-        // STAFF chưa tra cứu khách hàng.
-        await api(
-            "s",
-            "POST",
-            prefix + "/phone",
-            phone,
-            403
-        );
-
-        // STAFF tra cứu khách hàng theo số điện thoại.
-        await api(
-            "s",
-            "GET",
-            "/customers/lookup?phone=0900000001"
-        );
-
-        // AP04 - Đặt lịch qua điện thoại.
-        const call = (
+            // STAFF chưa tra cứu khách hàng.
             await api(
                 "s",
                 "POST",
                 prefix + "/phone",
                 phone,
-                201
-            )
-        ).data;
+                403
+            );
 
-        const a = await verify(
-            call.id,
-            "CONFIRMED",
-            "CREATED"
-        );
-
-        assert.equal(
-            a.row.bookingSource,
-            "PHONE"
-        );
-
-        // Không được xác nhận lại lịch đã CONFIRMED.
-        await patch(
-            "a",
-            call.id,
-            "confirm",
-            {},
-            409
-        );
-
-        // AP03 - Khách đến trực tiếp lúc 08:07.
-        const walk = (
+            // STAFF tra cứu khách hàng theo số điện thoại.
             await api(
+                "s",
+                "GET",
+                "/customers/lookup?phone=0900000001"
+            );
+
+            // AP04 - Đặt lịch qua điện thoại.
+            const call = (
+                await api(
+                    "s",
+                    "POST",
+                    prefix + "/phone",
+                    phone,
+                    201
+                )
+            ).data;
+
+            const a = await verify(
+                call.id,
+                "CONFIRMED",
+                "CREATED"
+            );
+
+            assert.equal(
+                a.row.bookingSource,
+                "PHONE"
+            );
+
+            // Khách đặt qua điện thoại chưa có mặt.
+            assert.equal(
+                a.row.arrivedAt,
+                null
+            );
+
+            // Không được xác nhận lại lịch đã CONFIRMED.
+            await patch(
                 "a",
-                "POST",
-                prefix + "/walk-in",
+                call.id,
+                "confirm",
+                {},
+                409
+            );
+
+            // AP03 - Khách đến trực tiếp lúc 08:07.
+            const walk = (
+                await api(
+                    "a",
+                    "POST",
+                    prefix + "/walk-in",
+                    {
+                        petId: p2,
+                        serviceIds: [serviceId],
+                        immediate: true,
+                        requestedEmployeeId: e2,
+                    },
+                    201
+                )
+            ).data;
+
+            const w = await verify(
+                walk.id,
+                "CONFIRMED",
+                "CREATED"
+            );
+
+            assert.equal(
+                w.row.bookingSource,
+                "WALK_IN"
+            );
+
+            // WALK_IN phục vụ ngay phải ghi nhận khách đã đến.
+            assert.ok(
+                w.row.arrivedAt != null,
+                "WALK_IN phục vụ ngay phải có arrivedAt"
+            );
+
+            // Đã có mặt nhưng chưa hoàn tất tiếp nhận.
+            assert.equal(
+                w.row.checkedInAt,
+                null
+            );
+
+            // 08:07–09:07 phải giữ 5 khung giờ.
+            assert.equal(
+                w.slots.length,
+                5
+            );
+
+            // CUSTOMER không được hủy sát giờ.
+            await patch(
+                "d",
+                walk.id,
+                "cancel",
+                {},
+                409
+            );
+
+            // STAFF không phụ trách lịch.
+            await patch(
+                "s",
+                walk.id,
+                "no-show",
+                {},
+                404
+            );
+
+            // CUSTOMER không có quyền đánh dấu NO_SHOW.
+            await patch(
+                "d",
+                walk.id,
+                "no-show",
+                {},
+                403
+            );
+
+            // WALK_IN đã có mặt, dù đủ 15 phút vẫn không được ghi vắng.
+            mock.timers.setTime(
+                base + 900000
+            );
+
+            await patch(
+                "t",
+                walk.id,
+                "no-show",
                 {
-                    petId: p2,
-
-                    serviceIds: [serviceId],
-
-                    immediate: true,
-
-                    requestedEmployeeId: e2,
+                    note: "Thử đánh dấu khách đã có mặt",
                 },
-                201
-            )
-        ).data;
+                409
+            );
 
-        const w = await verify(
-            walk.id,
-            "CONFIRMED",
-            "CREATED"
-        );
+            // Kiểm tra lịch không bị thay đổi khi ghi vắng thất bại.
+            const walkAfter = await verify(
+                walk.id,
+                "CONFIRMED",
+                "CREATED"
+            );
 
-        assert.equal(
-            w.row.bookingSource,
-            "WALK_IN"
-        );
+            // Không được giải phóng khung giờ.
+            assert.equal(
+                walkAfter.slots.length,
+                5
+            );
 
-        // 08:07–09:07 phải giữ 5 khung giờ.
-        assert.equal(
-            w.slots.length,
-            5
-        );
+            // Không được phát sinh thêm lịch sử.
+            assert.equal(
+                walkAfter.history.length,
+                w.history.length
+            );
 
-        // CUSTOMER không được hủy sát giờ.
-        await patch(
-            "d",
-            walk.id,
-            "cancel",
-            {},
-            409
-        );
+            // Thời điểm khách đến phải được giữ nguyên.
+            assert.equal(
+                new Date(walkAfter.row.arrivedAt).getTime(),
+                new Date(w.row.arrivedAt).getTime()
+            );
 
-        // STAFF không phụ trách lịch.
-        await patch(
-            "s",
-            walk.id,
-            "no-show",
-            {},
-            404
-        );
+            // ADMIN hủy lịch thử để giải phóng khung giờ.
+            await patch(
+                "a",
+                walk.id,
+                "cancel",
+                {
+                    reason: "Kết thúc kiểm thử WALK_IN",
+                }
+            );
 
-        // CUSTOMER không có quyền đánh dấu NO_SHOW.
-        await patch(
-            "d",
-            walk.id,
-            "no-show",
-            {},
-            403
-        );
+            // Kiểm thử NO_SHOW bằng lịch PHONE chưa có mặt.
+            const phoneStart = new Date(
+                a.row.startTime
+            ).getTime();
 
-        // Thiếu đúng 1 mili giây trước mốc 15 phút.
-        mock.timers.setTime(
-            base + 899999
-        );
+            // Đảm bảo thời điểm lịch PHONE hợp lệ.
+            assert.ok(
+                Number.isFinite(phoneStart),
+                "Thời điểm bắt đầu lịch PHONE không hợp lệ"
+            );
 
-        await patch(
-            "t",
-            walk.id,
-            "no-show",
-            {},
-            409
-        );
+            // Thiếu đúng 1 mili giây trước mốc 15 phút.
+            mock.timers.setTime(
+                phoneStart + 899999
+            );
 
-        // Đúng 15 phút.
-        mock.timers.setTime(
-            base + 900000
-        );
+            // Đăng nhập lại sau khi thay đổi thời gian giả lập.
+            for (const actor of ["s", "a"]) {
+                const login = await api(
+                    null,
+                    "POST",
+                    "/auth/login",
+                    {
+                        email: actor + "@example.com",
+                        password,
+                    }
+                );
 
-        await patch(
-            "t",
-            walk.id,
-            "no-show",
-            {
-                note: "Ca thử",
+                tokens[actor] = login.data.accessToken;
+
+                assert.ok(tokens[actor]);
             }
-        );
+            // Nhân viên chưa được đánh dấu vắng mặt.
+            await patch(
+                "s",
+                call.id,
+                "no-show",
+                {},
+                409
+            );
 
-        const end = await verify(
-            walk.id,
-            "NO_SHOW",
-            "STATUS_CHANGED"
-        );
+            // Lịch vẫn phải giữ nguyên sau khi ghi vắng thất bại.
+            const beforeNoShow = await verify(
+                call.id,
+                "CONFIRMED",
+                "CREATED"
+            );
 
-        assert.equal(
-            end.row.cancelledAt,
-            null
-        );
+            assert.equal(
+                beforeNoShow.slots.length,
+                a.slots.length
+            );
 
-        assert.equal(
-            end.history.at(-1).note,
-            "Ca thử"
-        );
+            // Đúng 15 phút, khách chưa đến được phép ghi vắng.
+            mock.timers.setTime(
+                phoneStart + 900000
+            );
 
-        // Không được đánh dấu lần thứ hai.
-        await patch(
-            "a",
-            walk.id,
-            "no-show",
-            {},
-            409
-        );
+            await patch(
+                "s",
+                call.id,
+                "no-show",
+                {
+                    note: "Ca thử",
+                }
+            );
 
-        await patch(
-            "a",
-            call.id,
-            "cancel"
-        );
+            // Kiểm tra kết quả đánh dấu vắng mặt.
+            const end = await verify(
+                call.id,
+                "NO_SHOW",
+                "STATUS_CHANGED"
+            );
+
+            // NO_SHOW phải giải phóng toàn bộ khung giờ.
+            assert.equal(
+                end.slots.length,
+                0
+            );
+
+            // Khách chưa từng có mặt.
+            assert.equal(
+                end.row.arrivedAt,
+                null
+            );
+
+            // Chưa thực hiện tiếp nhận.
+            assert.equal(
+                end.row.checkedInAt,
+                null
+            );
+
+            // NO_SHOW không phải là hủy lịch.
+            assert.equal(
+                end.row.cancelledAt,
+                null
+            );
+
+            // Kiểm tra ghi chú trong lịch sử.
+            assert.equal(
+                end.history.at(-1).note,
+                "Ca thử"
+            );
+
+            // Không được đánh dấu vắng mặt lần thứ hai.
+            await patch(
+                "a",
+                call.id,
+                "no-show",
+                {},
+                409
+            );
+        } finally {
+            // Khôi phục thời gian ban đầu.
+            mock.timers.setTime(originalTime);
+
+            // Khôi phục token để không ảnh hưởng các bài kiểm thử khác.
+            Object.assign(tokens, originalTokens);
+        }
     }
 );
 

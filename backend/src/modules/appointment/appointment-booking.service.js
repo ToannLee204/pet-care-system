@@ -388,7 +388,7 @@ async function book(
 
         // Khách sử dụng dịch vụ ngay tại quầy đã có mặt.
         arrivedAt:
-            source === BOOKING_SOURCES.WALK_IN && immediate
+            source === SOURCE.WALK_IN && immediate
                 ? now
                 : null,
 

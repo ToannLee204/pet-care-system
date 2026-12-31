@@ -14,8 +14,10 @@ import {
   CareImage,
   Invoice,
   Payment,
+  PaymentTransaction,
   Review,
 } from "../../src/models/index.js";
+import { PAYMENT_TRANSACTION_STATUSES } from "../../src/constants/payment.constant.js";
 
 // Kiểm tra kết nối database
 const testDatabaseConnection = async () => {
@@ -68,6 +70,7 @@ const testAssociations = async () => {
     }
   }
 
+  assert.equal(totalAssociations, 72);
   console.log(
     `Total associations tested: ${totalAssociations}`
   );
@@ -974,6 +977,81 @@ const testReviewValidation = async () => {
   console.log("[PASS] Review with reply");
 };
 
+// Kiểm tra giao dịch và giới hạn số tiền của cả ba model.
+const testPaymentTransactionValidation = async () => {
+  const data = {
+    invoiceId: 1,
+    txnRef: "TEST001",
+    amount: 100000,
+    expiresAt: new Date(Date.now() + 900000),
+  };
+  assert.equal(PaymentTransaction.build(data).status, "PENDING");
+  const statuses = Object.values(PAYMENT_TRANSACTION_STATUSES);
+  assert.equal(statuses.length, 6);
+  for (const status of statuses) {
+    await PaymentTransaction.build({ ...data, status }).validate();
+  }
+  for (const [field, values] of Object.entries({
+    status: ["INVALID", ""],
+    txnRef: [null, "", "ABC-@", "x".repeat(101)],
+    expiresAt: [null],
+  })) {
+    for (const value of values) {
+      await assert.rejects(
+        PaymentTransaction.build({ ...data, [field]: value }).validate(),
+        (error) => error.errors.some((item) => item.path === field)
+      );
+    }
+  }
+
+  const cash = { invoiceId: 1, paymentMethod: "CASH", confirmedBy: 1 };
+  const invoice = { invoiceCode: "HD1", appointmentId: 1, createdBy: 1 };
+  for (const [model, base, field] of [
+    [Payment, cash, "amount"],
+    [PaymentTransaction, data, "amount"],
+    [Invoice, invoice, "totalAmount"],
+  ]) {
+    const validate = (value) => model.build({ ...base, [field]: value }).validate();
+    for (const value of [0, 999999999999, "999999999999"]) {
+      await validate(value);
+    }
+    for (const value of [1e12, "1000000000000", -1, 1.5, "", " ", "abc", null]) {
+      await assert.rejects(validate(value), (error) =>
+        error.errors.some((item) => item.path === field)
+      );
+    }
+  }
+  console.log("[PASS] PaymentTransaction and money limits");
+};
+
+const testConfirmationGuards = async () => {
+  // Kiểm tra trước khi ghi, không phụ thuộc vào ID có thật trong database.
+  const payment = Payment.build(
+    { id: 1, paymentMethod: "CASH", confirmedBy: 1, transactionCode: null },
+    { isNewRecord: false, raw: true }
+  );
+  payment.set({ paymentMethod: "VNPAY", confirmedBy: null, transactionCode: "VN1" });
+  const beforeSave = (fields) => Payment.runHooks("beforeSave", payment, { fields });
+  await assert.rejects(beforeSave(["confirmedBy"]), /Phải lưu đầy đủ/);
+  await beforeSave(["paymentMethod", "confirmedBy", "transactionCode"]);
+  await beforeSave(["note"]);
+
+  const inherited = Object.assign(Object.create({ id: 1 }), { invoiceId: 999 });
+  for (const where of [inherited, { id: 1, invoiceId: 2 }, { id: [1, 2] }]) {
+    await assert.rejects(
+      Payment.update({ confirmedBy: null }, { where }),
+      /ID thanh toán hợp lệ/
+    );
+  }
+  for (const option of [{ fields: ["confirmedBy"] }, { hooks: false }, { limit: 0 }]) {
+    await assert.rejects(
+      Payment.update({ confirmedBy: null }, { where: { id: 1 }, ...option }),
+      /Không hỗ trợ tùy chọn/
+    );
+  }
+  console.log("[PASS] Payment confirmation guards");
+};
+
 // Kiểm tra danh sách Model đã đăng ký
 const testRegisteredModels = () => {
   console.log("\nTesting registered models");
@@ -999,6 +1077,7 @@ const testRegisteredModels = () => {
     "CareImage",
     "Invoice",
     "Payment",
+    "PaymentTransaction",
     "Review",
   ];
 
@@ -1012,7 +1091,7 @@ const testRegisteredModels = () => {
     "Registered models do not match expected models"
   );
 
-  console.log("[PASS] All 21 models registered");
+  console.log(`[PASS] All ${expectedModels.length} models registered`);
 };
 
 // Chạy toàn bộ kiểm tra
@@ -1049,6 +1128,8 @@ const runTests = async () => {
     // Invoice and payment management
     await testInvoiceValidation();
     await testPaymentValidation();
+    await testPaymentTransactionValidation();
+    await testConfirmationGuards();
 
     // Review management
     await testReviewValidation();

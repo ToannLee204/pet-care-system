@@ -112,6 +112,25 @@ const Payment = sequelize.define(
     underscored: true,
     updatedAt: false,
 
+    hooks: {
+      beforeSave(payment, { fields }) {
+        // Validator đọc cả instance, còn SQL chỉ ghi các cột trong fields.
+        if (!fields) return;
+
+        const changed = PAYMENT_CONFIRMATION_FIELDS.filter(
+          (field) => payment.changed(field)
+        );
+        const writesConfirmation = payment.isNewRecord ||
+          changed.some((field) => fields.includes(field));
+
+        if (writesConfirmation && changed.some((field) => !fields.includes(field))) {
+          throw new Error(
+            "Phải lưu đầy đủ các thông tin xác nhận thanh toán đã thay đổi."
+          );
+        }
+      },
+    },
+
     // Kiểm tra tính nhất quán giữa phương thức và người xác nhận
     validate: {
         // Kiểm tra tính nhất quán của thông tin xác nhận thanh toán
@@ -189,6 +208,9 @@ const Payment = sequelize.define(
 
 // Lưu phương thức cập nhật gốc của Sequelize
 const originalPaymentUpdate = Payment.update;
+const confirmationOptions = new Set([
+    "where", "transaction", "logging", "benchmark", "validate",
+]);
 
 // Bảo vệ việc cập nhật từng phần các trường xác nhận thanh toán
 Payment.update = async function (values, options = {}) {
@@ -207,24 +229,38 @@ Payment.update = async function (values, options = {}) {
     }
 
     // Chỉ cho phép thay đổi thông tin xác nhận của một khoản thu
-    const where = options.where;
+    const { where, logging, benchmark } = options;
+    const id = where && Object.hasOwn(where, "id") ? where.id : undefined;
 
     if (
         !where ||
         Reflect.ownKeys(where).length !== 1 ||
-        !["number", "string"].includes(typeof where.id) ||
-        !/^[1-9]\d{0,9}$/.test(String(where.id)) ||
-        Number(where.id) > 4294967295 ||
-        options.fields
+        !["number", "string"].includes(typeof id) ||
+        !/^[1-9]\d{0,9}$/.test(String(id)) ||
+        Number(id) > 4294967295
     ) {
         throw new Error(
             "Cần cập nhật thông tin xác nhận theo một ID thanh toán hợp lệ."
         );
     }
 
+    // Nhánh này dùng instance.update, không áp dụng tùy chọn cập nhật hàng loạt.
+    for (const key of Reflect.ownKeys(options)) {
+        if (!confirmationOptions.has(key)) {
+            throw new Error(
+                `Không hỗ trợ tùy chọn ${String(key)} khi cập nhật xác nhận thanh toán.`
+            );
+        }
+    }
+
+    const queryOptions = {};
+    if (logging !== undefined) queryOptions.logging = logging;
+    if (benchmark !== undefined) queryOptions.benchmark = benchmark;
+
     // Tải đầy đủ khoản thanh toán và khóa dòng trước khi cập nhật
     const updateWithLock = async (transaction) => {
-        const payment = await this.findByPk(where.id, {
+        const payment = await this.findByPk(id, {
+            ...queryOptions,
             transaction,
             lock: transaction.LOCK.UPDATE,
         });
@@ -237,7 +273,9 @@ Payment.update = async function (values, options = {}) {
         // Cập nhật trên instance đầy đủ để validation liên trường
         // có đủ dữ liệu hiện tại và dữ liệu mới
         await payment.update(values, {
+            ...queryOptions,
             transaction,
+            // Luôn kiểm tra liên trường, kể cả khi bên gọi truyền validate: false.
             validate: true,
         });
 
@@ -250,7 +288,7 @@ Payment.update = async function (values, options = {}) {
     }
 
     // Tạo transaction riêng khi chưa có giao dịch bên ngoài
-    return this.sequelize.transaction(updateWithLock);
+    return this.sequelize.transaction(queryOptions, updateWithLock);
 };
 
 export default Payment;

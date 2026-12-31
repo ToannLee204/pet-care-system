@@ -33,7 +33,7 @@ function localTime(date) {
 }
 
 // Kiểm tra toàn bộ điều kiện trước khi tiếp nhận thú cưng.
-export async function prepareCheckIn(user, id, tx) {
+export async function prepareCheckIn(user, id, tx, proposedDuration = null) {
     // Kiểm tra quyền người thực hiện.
     if (
         !user?.id ||
@@ -131,8 +131,8 @@ export async function prepareCheckIn(user, id, tx) {
         );
     }
 
-    // Kiểm tra tổng thời lượng dịch vụ của lịch hẹn.
-    const minutes = row.totalDuration;
+    // Ưu tiên thời lượng mới khi xác nhận điều chỉnh báo giá.
+    const minutes = proposedDuration ?? row.totalDuration;
 
     if (
         !Number.isInteger(minutes) ||

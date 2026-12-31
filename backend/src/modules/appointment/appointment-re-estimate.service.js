@@ -14,6 +14,16 @@ import {
     estimateActualServices,
 } from "../service/service-estimate.service.js";
 
+import { createHash } from "node:crypto";
+
+import {
+    prepareCheckIn,
+} from "./appointment-check-in.service.js";
+
+import {
+    saveCheckIn,
+} from "./appointment-check-in.repository.js";
+
 import * as repo
     from "./appointment-re-estimate.repository.js";
 
@@ -78,9 +88,29 @@ function buildEstimateItems(details, quoteItems) {
     });
 }
 
-// Báo giá lại dựa trên thông tin thực tế của thú cưng.
-export async function reEstimateAppointment(user, id, body) {
-    // Kiểm tra vai trò người thực hiện.
+// Tạo mã phiên bản để phát hiện báo giá hoặc lịch hẹn đã thay đổi.
+function quoteVersion(row, data) {
+    return createHash("sha256")
+        .update(
+            JSON.stringify([
+                row.id,
+                row.customerId,
+                row.petId,
+                row.employeeId,
+                row.startTime,
+                row.endTime,
+                row.arrivedAt,
+                data.original,
+                data.proposed,
+                data.items,
+            ])
+        )
+        .digest("hex");
+}
+
+// Đọc và tính báo giá trong giao dịch do bên gọi cung cấp.
+async function readQuote(user, id, body, transaction) {
+    // Kiểm tra quyền thực hiện.
     if (
         !user?.id ||
         ![USER_ROLES.ADMIN, USER_ROLES.STAFF].includes(user.role)
@@ -95,91 +125,234 @@ export async function reEstimateAppointment(user, id, body) {
         ? user.id
         : null;
 
-    // Đọc dữ liệu nhất quán trong cùng một giao dịch.
+    // Lấy lịch hẹn đúng phạm vi quyền.
+    const row = await repo.findAppointmentForEstimate(
+        id,
+        staffUserId,
+        transaction
+    );
+
+    validateEstimateAppointment(row);
+
+    // Lấy chi tiết dịch vụ hiện tại.
+    const details = await repo.findDetailsForEstimate(
+        row.id,
+        transaction
+    );
+
+    // Tính lại giá bằng dữ liệu thực tế.
+    const quote = await estimateActualServices(
+        row,
+        details,
+        body,
+        transaction
+    );
+
+    const oldPrice = Number(row.totalPrice);
+    const newPrice = Number(quote.totalPrice);
+
+    const oldDuration = Number(row.totalDuration);
+    const newDuration = Number(quote.totalDuration);
+
+    const priceDifference = newPrice - oldPrice;
+
+    const durationDifference =
+        newDuration - oldDuration;
+
+    const estimatedEndTime = new Date(
+        row.startTime.getTime() +
+        newDuration * 60000
+    );
+
+    // Tổng hợp thay đổi của từng dịch vụ.
+    const items = buildEstimateItems(
+        details,
+        quote.items
+    );
+
+    // Kiểm tra cả từng dòng để tránh bỏ sót thay đổi bù trừ.
+    const requiresApproval = items.some(item =>
+        item.priceDifference !== 0 ||
+        item.durationDifference !== 0
+    ) || priceDifference !== 0 || durationDifference !== 0;
+
+    const data = {
+        appointmentId: row.id,
+        appointmentCode: row.appointmentCode,
+        petId: row.petId,
+
+        original: {
+            weight: Number(row.weight),
+            furType: row.furType,
+            totalPrice: oldPrice,
+            totalDuration: oldDuration,
+            endTime: row.endTime,
+        },
+
+        proposed: {
+            weight: body.weight,
+            furType: body.furType,
+            totalPrice: newPrice,
+            totalDuration: newDuration,
+            estimatedEndTime,
+        },
+
+        priceDifference,
+        durationDifference,
+        requiresApproval,
+
+        requiresAvailabilityCheck:
+            durationDifference > 0,
+
+        items,
+    };
+
+    // Gắn phiên bản báo giá để sử dụng khi xác nhận.
+    data.quoteVersion = quoteVersion(row, data);
+
+    return {
+        row,
+        details,
+        data,
+    };
+}
+
+// AP19 - Báo giá lại, không thay đổi dữ liệu.
+export async function reEstimateAppointment(user, id, body) {
     return sequelize.transaction(
         {
             isolationLevel:
                 Transaction.ISOLATION_LEVELS.REPEATABLE_READ,
         },
         async (transaction) => {
-            // Lấy lịch hẹn theo đúng phạm vi quyền.
-            const row = await repo.findAppointmentForEstimate(
+            const { data } = await readQuote(
+                user,
                 id,
-                staffUserId,
-                transaction
-            );
-
-            validateEstimateAppointment(row);
-
-            // Lấy các dịch vụ hiện có.
-            const details = await repo.findDetailsForEstimate(
-                row.id,
-                transaction
-            );
-
-            // Tính giá theo thông tin thực tế.
-            const quote = await estimateActualServices(
-                row,
-                details,
                 body,
                 transaction
             );
 
-            // Tính chênh lệch giá và thời lượng.
-            const oldPrice = Number(row.totalPrice);
-            const newPrice = Number(quote.totalPrice);
-
-            const oldDuration = Number(row.totalDuration);
-            const newDuration = Number(quote.totalDuration);
-
-            const priceDifference = newPrice - oldPrice;
-
-            const durationDifference =
-                newDuration - oldDuration;
-
-            // Dự kiến giờ kết thúc nếu bắt đầu đúng giờ hẹn.
-            const estimatedEndTime = new Date(
-                row.startTime.getTime() +
-                newDuration * 60000
-            );
-
-            return {
-                appointmentId: row.id,
-                appointmentCode: row.appointmentCode,
-                petId: row.petId,
-
-                original: {
-                    weight: Number(row.weight),
-                    furType: row.furType,
-                    totalPrice: oldPrice,
-                    totalDuration: oldDuration,
-                    endTime: row.endTime,
-                },
-
-                proposed: {
-                    weight: body.weight,
-                    furType: body.furType,
-                    totalPrice: newPrice,
-                    totalDuration: newDuration,
-                    estimatedEndTime,
-                },
-
-                priceDifference,
-
-                durationDifference,
-
-                requiresApproval:
-                    priceDifference !== 0 ||
-                    durationDifference !== 0,
-
-                requiresAvailabilityCheck:
-                    durationDifference > 0,
-
-                items: buildEstimateItems(
-                    details,
-                    quote.items
-                ),
-            };
+            return data;
         }
     );
+}
+
+// Xác nhận điều chỉnh báo giá và tiếp nhận trong cùng giao dịch.
+async function confirmInTransaction(user, id, body, tx) {
+    // Tính lại báo giá từ dữ liệu hiện tại của hệ thống.
+    const { data, details } = await readQuote(
+        user,
+        id,
+        body,
+        tx
+    );
+
+    // Ngăn xác nhận báo giá đã thay đổi.
+    if (data.quoteVersion !== body.quoteVersion) {
+        throw new AppError(
+            "Báo giá đã thay đổi. Vui lòng báo giá lại.",
+            409
+        );
+    }
+
+    // Chuyển sang API check-in thông thường nếu không có thay đổi.
+    if (
+        data.original.weight === body.weight &&
+        data.original.furType === body.furType
+    ) {
+        throw new AppError(
+            "Thông tin không thay đổi. Vui lòng sử dụng check-in thông thường.",
+            409
+        );
+    }
+
+    // Yêu cầu xác nhận khi giá hoặc thời lượng thay đổi.
+    if (
+        data.requiresApproval &&
+        body.customerApproved !== true
+    ) {
+        throw new AppError(
+            "Cần khách hàng đồng ý với báo giá mới.",
+            422
+        );
+    }
+
+    // Kiểm tra lại nhân viên, ca làm việc và khung giờ mới.
+    const plan = await prepareCheckIn(
+        user,
+        id,
+        tx,
+        data.proposed.totalDuration
+    );
+
+    // Cập nhật chi tiết dịch vụ và ghi lịch sử điều chỉnh.
+    await repo.applyAdjustment(
+        plan,
+        details,
+        data,
+        user.id,
+        body.customerApproved,
+        tx
+    );
+
+    // Đồng bộ khung giờ và chuyển trạng thái CHECKED_IN.
+    const result = await saveCheckIn(
+        plan,
+        user.id,
+        tx
+    );
+
+    return {
+        ...result,
+
+        weight: data.proposed.weight,
+        furType: data.proposed.furType,
+
+        estimatedPrice: Number(plan.row.estimatedPrice),
+
+        totalPrice: data.proposed.totalPrice,
+        totalDuration: data.proposed.totalDuration,
+
+        priceDifference: data.priceDifference,
+        durationDifference: data.durationDifference,
+
+        items: data.items,
+    };
+}
+
+// AP20 - Thực hiện giao dịch xác nhận và tiếp nhận.
+export async function confirmAdjustedCheckIn(user, id, body) {
+    try {
+        return await sequelize.transaction(
+            {
+                isolationLevel:
+                    Transaction.ISOLATION_LEVELS.SERIALIZABLE,
+            },
+            async (tx) => {
+                return confirmInTransaction(
+                    user,
+                    id,
+                    body,
+                    tx
+                );
+            }
+        );
+    } catch (error) {
+        // Xử lý tranh chấp khóa hoặc trùng khung giờ.
+        const code = error.original?.code ??
+            error.parent?.code;
+
+        if (
+            error.name === "SequelizeUniqueConstraintError" ||
+            code === "ER_LOCK_DEADLOCK" ||
+            code === "ER_LOCK_WAIT_TIMEOUT"
+        ) {
+            throw new AppError(
+                "Dữ liệu vừa thay đổi. Vui lòng kiểm tra và thử lại.",
+                409
+            );
+        }
+
+        throw error;
+    }
 }

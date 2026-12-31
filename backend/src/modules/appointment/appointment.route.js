@@ -99,12 +99,13 @@ import {
 
 import {
     reEstimateAppointment,
+    confirmAdjustedCheckIn,
 } from "./appointment-re-estimate.controller.js";
 
 import {
     reEstimateAppointmentSchema,
+    confirmAdjustedCheckInSchema,
 } from "./appointment-re-estimate.validation.js";
-
 const router = Router();
 
 
@@ -328,6 +329,15 @@ router.post(
     authorize(USER_ROLES.ADMIN, USER_ROLES.STAFF),
     validate(reEstimateAppointmentSchema),
     reEstimateAppointment
+);
+
+// AP20 - Xác nhận điều chỉnh báo giá và tiếp nhận thú cưng.
+router.post(
+    "/:id/check-in-with-adjustment",
+    authenticate,
+    authorize(USER_ROLES.ADMIN, USER_ROLES.STAFF),
+    validate(confirmAdjustedCheckInSchema),
+    confirmAdjustedCheckIn
 );
 
 export default router;

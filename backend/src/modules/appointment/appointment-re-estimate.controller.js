@@ -20,3 +20,19 @@ export async function reEstimateAppointment(req, res) {
         data,
     });
 }
+
+// Xác nhận điều chỉnh giá và tiếp nhận thú cưng.
+export async function confirmAdjustedCheckIn(req, res) {
+    const data = await service.confirmAdjustedCheckIn(
+        req.user,
+        req.validated.params.id,
+        req.validated.body
+    );
+
+    res.set("Cache-Control", "private, no-store");
+
+    return sendSuccess(res, {
+        message: "Điều chỉnh báo giá và tiếp nhận thú cưng thành công.",
+        data,
+    });
+}

@@ -658,42 +658,40 @@ export function deletePetImage(user, id) {
     );
 }
 
-// Xóa mềm hồ sơ thú cưng khi không còn lịch hẹn chưa kết thúc
+// Xóa mềm hồ sơ thú cưng
 export async function deletePet(user, id) {
-    // Thực hiện kiểm tra và xóa trong cùng một transaction
     return sequelize.transaction(async (transaction) => {
 
-        // Kiểm tra quyền sở hữu và khóa hồ sơ thú cưng
+        // Khóa hồ sơ và kiểm tra quyền truy cập
         const pet = await lockAccessiblePet(
             user,
             id,
             transaction
         );
 
-        // Kiểm tra thú cưng còn lịch hẹn chưa kết thúc hay không
-        const appointment =
+        // Kiểm tra lịch hẹn chưa kết thúc
+        const openAppointment =
             await petRepository.findOpenAppointmentForPet(
                 pet.id,
                 transaction
             );
 
-        // Ngăn xóa thú cưng đang có lịch hẹn cần xử lý
-        if (appointment) {
+        // Không cho phép xóa khi còn lịch hẹn đang mở
+        if (openAppointment) {
             throw new AppError(
-                "Không thể xóa thú cưng vì vẫn còn lịch hẹn chưa kết thúc.",
-                HTTP_STATUS.CONFLICT
+                "Không thể xóa hồ sơ thú cưng khi còn lịch hẹn chưa kết thúc.",
+                409
             );
         }
 
-        // Xóa mềm và giữ nguyên dữ liệu lịch sử
+        // Thực hiện xóa mềm
         await petRepository.softDeletePet(
             pet,
             transaction
         );
 
-        // Trả về mã thú cưng đã xóa thành công
         return {
-            id: pet.id
+            id: pet.id,
         };
     });
 }

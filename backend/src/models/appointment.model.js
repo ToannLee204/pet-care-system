@@ -97,19 +97,38 @@ const Appointment = sequelize.define(
       allowNull: false,
 
       validate: {
+        // Kiểm tra thời gian bắt đầu lịch hẹn
         isValidStartTime(value) {
-          const date = new Date(value);
+            if (
+                !(value instanceof Date) ||
+                !Number.isFinite(value.getTime())
+            ) {
+                throw new Error(
+                    "Thời gian bắt đầu không hợp lệ."
+                );
+            }
 
-          if (
-            Number.isNaN(date.getTime()) ||
-            date.getUTCMinutes() % 15 !== 0 ||
-            date.getUTCSeconds() !== 0 ||
-            date.getUTCMilliseconds() !== 0
-          ) {
-            throw new Error(
-              "Start time must follow 15-minute intervals"
-            );
-          }
+            // Database lưu thời gian chính xác đến giây
+            if (value.getUTCMilliseconds() !== 0) {
+                throw new Error(
+                    "Thời gian bắt đầu không được có mili giây."
+                );
+            }
+
+            // Khách đến trực tiếp có thể được phục vụ ngay
+            if (this.bookingSource === "WALK_IN") {
+                return;
+            }
+
+            // Lịch online và điện thoại phải theo mốc 15 phút
+            if (
+                value.getUTCMinutes() % 15 !== 0 ||
+                value.getUTCSeconds() !== 0
+            ) {
+                throw new Error(
+                    "Thời gian bắt đầu phải theo mốc 15 phút."
+                );
+            }
         },
       },
     },

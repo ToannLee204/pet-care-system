@@ -10,6 +10,10 @@ import { Op } from "sequelize";
 
 import { APPOINTMENT_STATUSES } from "../../models/appointment.model.js";
 
+import {
+    OPEN_APPOINTMENT_STATUSES,
+} from "../../constants/appointment.constant.js";
+
 // Tìm hồ sơ khách hàng theo mã tài khoản đang đăng nhập
 export function findCustomerByUserId(userId, transaction) {
     return Customer.findOne({
@@ -530,30 +534,25 @@ export function updatePetImage(pet, image, transaction) {
     );
 }
 
-// Tìm một lịch hẹn chưa kết thúc của thú cưng
-export function findOpenAppointmentForPet(petId, transaction) {
+// Tìm và khóa lịch hẹn chưa kết thúc của thú cưng
+export async function findOpenAppointmentForPet(
+    petId,
+    transaction
+) {
     return Appointment.findOne({
         attributes: ["id"],
 
         where: {
             petId,
 
-            // Các trạng thái chưa cho phép xóa thú cưng
             status: {
-                [Op.in]: [
-                    APPOINTMENT_STATUSES.PENDING,
-                    APPOINTMENT_STATUSES.CONFIRMED,
-                    APPOINTMENT_STATUSES.CHECKED_IN,
-                    APPOINTMENT_STATUSES.IN_PROGRESS,
-                    APPOINTMENT_STATUSES.READY_FOR_PICKUP
-                ]
-            }
+                [Op.in]: [...OPEN_APPOINTMENT_STATUSES],
+            },
         },
 
         transaction,
 
-        // Khóa bản ghi lịch hẹn trong quá trình kiểm tra
-        lock: true
+        lock: transaction.LOCK.UPDATE,
     });
 }
 

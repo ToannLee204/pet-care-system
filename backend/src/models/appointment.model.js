@@ -215,6 +215,14 @@ const Appointment = sequelize.define(
       allowNull: true,
     },
 
+    // Thời điểm khách và thú cưng có mặt tại cửa hàng.
+    arrivedAt: {
+        type: DataTypes.DATE,
+        allowNull: true,
+        defaultValue: null,
+        field: "arrived_at",
+    },
+
     checkedInAt: {
       type: DataTypes.DATE,
       allowNull: true,

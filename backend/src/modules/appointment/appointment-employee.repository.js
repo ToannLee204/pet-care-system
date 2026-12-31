@@ -1,7 +1,7 @@
 import { Op } from "sequelize";
 
 import {
-    Employee,
+    Employee,User
 } from "../../models/index.js";
 
 import {
@@ -37,6 +37,7 @@ export function findWorkingEmployees(
         // Chỉ lấy thông tin cần thiết để xét lịch làm việc.
         attributes: [
             "id",
+            "userId",
         ],
 
         where,
@@ -45,6 +46,22 @@ export function findWorkingEmployees(
         paranoid: true,
 
         include: [
+            {
+                // Chỉ lấy nhân viên có tài khoản đang hoạt động.
+                association: "user",
+
+                required: true,
+
+                paranoid: true,
+
+                attributes: [],
+
+                where: {
+                    status: "ACTIVE",
+                    role: "STAFF",
+                },
+            },
+
             {
                 // Lấy các phân công làm việc của nhân viên.
                 association: "schedules",

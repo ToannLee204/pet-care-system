@@ -94,6 +94,14 @@ function checkRow(row) {
         );
     }
 
+    // Không cho phép đổi lịch khi khách đã đến cửa hàng.
+    if (row.arrivedAt !== null) {
+        throw new AppError(
+            "Khách hàng đã đến cửa hàng, không thể đổi lịch.",
+            409
+        );
+    }
+
     if (
         ![
             S.PENDING,

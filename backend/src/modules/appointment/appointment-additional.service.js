@@ -170,8 +170,15 @@ async function checkAdditionalAvailability(
     // Tính giờ kết thúc sau khi bổ sung dịch vụ.
     const end = start + newDuration * 60000;
 
-    // Tính khung giờ đầu tiên và tổng số khung cần giữ.
-    const first = Math.floor(start / slotMs) * slotMs;
+    // Chỉ kiểm tra các khung giờ còn lại khi đang chăm sóc.
+    // Tránh yêu cầu nhân viên mới phải có ca ở thời gian đã qua.
+    const remainingStart =
+        row.status === APPOINTMENT_STATUSES.IN_PROGRESS
+            ? Math.max(start, now.getTime())
+            : start;
+
+    const first =
+        Math.floor(remainingStart / slotMs) * slotMs;
 
     const count = Math.ceil(
         (end - first) / slotMs

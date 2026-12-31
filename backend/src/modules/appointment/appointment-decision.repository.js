@@ -5,6 +5,10 @@ import {
     Employee,
 } from "../../models/index.js";
 
+import {
+    requireActiveStaffAccount,
+} from "./appointment-account.repository.js";
+
 // Đọc trước thông tin lịch để xác định nhân viên và ngày cần khóa.
 export function findTarget(id, tx) {
     return Appointment.findByPk(id, {
@@ -183,6 +187,12 @@ export async function lockAssignedAppointment(
     if (!employee) {
         return null;
     }
+
+    // Kiểm tra lại tài khoản sau khi khóa hồ sơ nhân viên.
+    await requireActiveStaffAccount(
+        userId,
+        tx
+    );
 
     // 3. Chỉ khóa lịch đang được giao cho nhân viên này.
     return Appointment.findOne({

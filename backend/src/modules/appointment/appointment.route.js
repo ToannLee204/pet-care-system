@@ -128,6 +128,22 @@ import {
 import careRecordRoutes
     from "../care-record/care-record.route.js";
 
+import {
+    readyForPickup,
+} from "./appointment-ready.controller.js";
+
+import {
+    readyForPickupSchema,
+} from "./appointment-ready.validation.js";
+
+import {
+    emergencyReassign,
+} from "./appointment-emergency.controller.js";
+
+import {
+    emergencyReassignSchema,
+} from "./appointment-emergency.validation.js";
+
 const router = Router();
 
 
@@ -387,6 +403,24 @@ router.post(
     authorize(USER_ROLES.ADMIN, USER_ROLES.STAFF),
     validate(confirmAdditionalServicesSchema),
     confirmAdditionalServices
+);
+
+// AP24 - Hoàn thành chăm sóc và lập hóa đơn.
+router.patch(
+    "/:id/ready-for-pickup",
+    authenticate,
+    authorize(USER_ROLES.STAFF),
+    validate(readyForPickupSchema),
+    readyForPickup
+);
+
+// AP25 - Bàn giao lịch khi tài khoản nhân viên bị khóa.
+router.patch(
+    "/:id/emergency-reassign",
+    authenticate,
+    authorize(USER_ROLES.ADMIN),
+    validate(emergencyReassignSchema),
+    emergencyReassign
 );
 
 // Quản lý nhật ký chăm sóc thuộc từng lịch hẹn.

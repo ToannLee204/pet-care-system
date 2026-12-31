@@ -130,10 +130,18 @@ const Appointment = sequelize.define(
                 this.startedAt instanceof Date &&
                 this.startedAt.getTime() === value.getTime();
 
+            // Cho phép điều chỉnh giờ phục vụ sau khi đã tiếp nhận.
+            const rescheduledAfterCheckIn =
+                !this.isNewRecord &&
+                this.status === "CHECKED_IN" &&
+                this.checkedInAt instanceof Date &&
+                value.getTime() >= this.checkedInAt.getTime();
+
             if (
                 this.bookingSource === "WALK_IN" ||
                 atCheckIn ||
-                atServiceStart
+                atServiceStart ||
+                rescheduledAfterCheckIn
             ) {
                 return;
             }

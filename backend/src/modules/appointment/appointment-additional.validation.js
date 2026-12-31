@@ -42,3 +42,20 @@ export const additionalEstimateSchema = z.strictObject({
         serviceIds: serviceIdsSchema,
     }),
 });
+
+// Kiểm tra yêu cầu xác nhận bổ sung dịch vụ phát sinh.
+export const confirmAdditionalServicesSchema =
+    additionalEstimateSchema.extend({
+        body: additionalEstimateSchema.shape.body.extend({
+            // Phiên bản báo giá nhận được từ AP22.
+            quoteVersion: z.string()
+                .regex(/^[a-f0-9]{64}$/, {
+                    message: "Phiên bản báo giá không hợp lệ.",
+                }),
+
+            // Khách hàng bắt buộc phải đồng ý bổ sung dịch vụ.
+            customerApproved: z.literal(true, {
+                error: "Cần khách hàng đồng ý bổ sung dịch vụ.",
+            }),
+        }),
+    });

@@ -35,6 +35,10 @@ import {
     findCheckInConflict,
 } from "./appointment-check-in.repository.js";
 
+import { Transaction } from "sequelize";
+
+import { sequelize } from "../../models/index.js";
+
 import * as repo
     from "./appointment-additional.repository.js";
 
@@ -488,3 +492,77 @@ export function estimateAdditionalAppointmentServices(
     });
 }
 
+// AP23 - Xác nhận bổ sung dịch vụ phát sinh.
+export async function confirmAdditionalServices(
+    user,
+    id,
+    body
+) {
+    // Kiểm tra sự đồng ý của khách hàng.
+    if (body.customerApproved !== true) {
+        throw new AppError(
+            "Cần khách hàng đồng ý bổ sung dịch vụ.",
+            422
+        );
+    }
+
+    try {
+        return await sequelize.transaction(
+            {
+                isolationLevel:
+                    Transaction.ISOLATION_LEVELS.SERIALIZABLE,
+            },
+            async (tx) => {
+                // Kiểm tra lại quyền, dịch vụ, giá và khung giờ.
+                const plan = await prepareAdditionalServices(
+                    user,
+                    id,
+                    body,
+                    tx
+                );
+
+                const { data } = plan;
+
+                // Kiểm tra khả năng bổ sung tại thời điểm xác nhận.
+                if (!data.canAdd) {
+                    throw new AppError(
+                        data.reason,
+                        409
+                    );
+                }
+
+                // Ngăn xác nhận khi báo giá đã thay đổi.
+                if (data.quoteVersion !== body.quoteVersion) {
+                    throw new AppError(
+                        "Báo giá đã thay đổi. Vui lòng báo giá lại.",
+                        409
+                    );
+                }
+
+                // Lưu dịch vụ phát sinh và cập nhật lịch hẹn.
+                return repo.saveAdditionalServices(
+                    plan,
+                    user.id,
+                    tx
+                );
+            }
+        );
+    } catch (error) {
+        // Xử lý tranh chấp dữ liệu giữa các giao dịch.
+        const code = error.original?.code ??
+            error.parent?.code;
+
+        if (
+            error.name === "SequelizeUniqueConstraintError" ||
+            code === "ER_LOCK_DEADLOCK" ||
+            code === "ER_LOCK_WAIT_TIMEOUT"
+        ) {
+            throw new AppError(
+                "Dữ liệu vừa thay đổi. Vui lòng báo giá lại.",
+                409
+            );
+        }
+
+        throw error;
+    }
+}

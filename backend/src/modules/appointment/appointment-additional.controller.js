@@ -24,3 +24,19 @@ export async function estimateAdditionalAppointmentServices(
         data,
     });
 }
+
+// Xác nhận bổ sung dịch vụ sau khi khách hàng đồng ý.
+export async function confirmAdditionalServices(req, res) {
+    const data = await service.confirmAdditionalServices(
+        req.user,
+        req.validated.params.id,
+        req.validated.body
+    );
+
+    res.set("Cache-Control", "private, no-store");
+
+    return sendSuccess(res, {
+        message: "Bổ sung dịch vụ thành công.",
+        data,
+    });
+}

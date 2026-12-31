@@ -117,10 +117,12 @@ import {
 
 import {
     estimateAdditionalAppointmentServices,
+    confirmAdditionalServices,
 } from "./appointment-additional.controller.js";
 
 import {
     additionalEstimateSchema,
+    confirmAdditionalServicesSchema,
 } from "./appointment-additional.validation.js";
 
 const router = Router();
@@ -373,6 +375,15 @@ router.post(
     authorize(USER_ROLES.ADMIN, USER_ROLES.STAFF),
     validate(additionalEstimateSchema),
     estimateAdditionalAppointmentServices
+);
+
+// AP23 - Xác nhận bổ sung dịch vụ phát sinh.
+router.post(
+    "/:id/additional-services",
+    authenticate,
+    authorize(USER_ROLES.ADMIN, USER_ROLES.STAFF),
+    validate(confirmAdditionalServicesSchema),
+    confirmAdditionalServices
 );
 
 export default router;

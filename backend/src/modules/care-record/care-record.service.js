@@ -19,7 +19,7 @@ import {
 import * as repo from "./care-record.repository.js";
 
 // Kiểm tra quyền và trạng thái lịch hẹn trước khi ghi nhật ký.
-async function requireWritableAppointment(
+export async function requireWritableAppointment(
     user,
     appointmentId,
     transaction

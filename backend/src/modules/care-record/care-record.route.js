@@ -22,6 +22,9 @@ import {
     updateCareRecord,
 } from "./care-record.controller.js";
 
+import careImageRoutes
+    from "../care-image/care-image.route.js";
+
 // Kế thừa tham số id lịch hẹn từ router cha.
 const router = Router({
     mergeParams: true,
@@ -41,6 +44,12 @@ router.patch(
     authorize(USER_ROLES.STAFF),
     validate(updateCareRecordSchema),
     updateCareRecord
+);
+
+// Quản lý hình ảnh của từng nhật ký chăm sóc.
+router.use(
+    "/:recordId/images",
+    careImageRoutes
 );
 
 export default router;

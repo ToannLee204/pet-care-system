@@ -1,0 +1,208 @@
+import { AppError } from "../../errors/app.error.js";
+import { USER_ROLES } from "../../constants/user.constant.js";
+
+import {
+    APPOINTMENT_STATUSES,
+} from "../../constants/appointment.constant.js";
+
+import {
+    SLOT_MINUTES,
+} from "../../constants/service-price.constant.js";
+
+import {
+    createScheduleRules,
+} from "../employee-schedule/employee-schedule.rules.js";
+
+import * as repo from "./appointment-check-in.repository.js";
+
+// Tái sử dụng quy tắc kiểm tra ca làm việc của phần 13.
+const rules = createScheduleRules(SLOT_MINUTES);
+
+// Độ dài một khung giờ tính bằng mili giây.
+const slotMs = SLOT_MINUTES * 60000;
+
+// Lấy ngày giờ tại Việt Nam để đối chiếu với ca làm việc.
+function localTime(date) {
+    return new Date(
+        date.getTime() + 7 * 3600000
+    ).toISOString();
+}
+
+// Kiểm tra toàn bộ điều kiện trước khi tiếp nhận thú cưng.
+export async function prepareCheckIn(user, id, tx) {
+    // Kiểm tra quyền người thực hiện.
+    if (
+        !user?.id ||
+        ![USER_ROLES.ADMIN, USER_ROLES.STAFF].includes(user.role)
+    ) {
+        throw new AppError(
+            "Bạn không có quyền tiếp nhận thú cưng.",
+            403
+        );
+    }
+
+    // Giới hạn phạm vi dữ liệu của nhân viên.
+    const staffUserId = user.role === USER_ROLES.STAFF
+        ? user.id
+        : null;
+
+    // Khóa dữ liệu liên quan trong cùng giao dịch.
+    const context = await repo.lockCheckInContext(
+        id,
+        staffUserId,
+        tx
+    );
+
+    if (!context) {
+        throw new AppError(
+            "Không tìm thấy lịch hẹn phù hợp.",
+            404
+        );
+    }
+
+    const {
+        row,
+        employee,
+        pet,
+        schedules,
+        workDate,
+    } = context;
+
+    // Chỉ tiếp nhận lịch đã xác nhận và chưa bắt đầu chăm sóc.
+    if (
+        row.status !== APPOINTMENT_STATUSES.CONFIRMED ||
+        row.checkedInAt !== null ||
+        row.startedAt !== null
+    ) {
+        throw new AppError(
+            "Lịch hẹn không còn đủ điều kiện tiếp nhận.",
+            409
+        );
+    }
+
+    // Kiểm tra thú cưng và chủ sở hữu.
+    if (!pet || pet.customerId !== row.customerId) {
+        throw new AppError(
+            "Hồ sơ thú cưng không hợp lệ.",
+            409
+        );
+    }
+
+    // Kiểm tra trạng thái và ngày vào làm của nhân viên.
+    if (
+        employee?.status !== "ACTIVE" ||
+        employee.hireDate > workDate
+    ) {
+        throw new AppError(
+            "Nhân viên chưa đủ điều kiện làm việc.",
+            409
+        );
+    }
+
+    // Lấy thời gian máy chủ với độ chính xác đến giây.
+    const now = new Date(
+        Math.floor(Date.now() / 1000) * 1000
+    );
+
+    // Chỉ tiếp nhận trong ngày hẹn.
+    if (localTime(now).slice(0, 10) !== workDate) {
+        throw new AppError(
+            "Chỉ được tiếp nhận thú cưng trong ngày hẹn.",
+            409
+        );
+    }
+
+    // Kiểm tra thời điểm khách đã đến nếu có.
+    if (
+        row.arrivedAt !== null &&
+        (
+            !row.arrivedAt ||
+            row.arrivedAt > now ||
+            localTime(row.arrivedAt).slice(0, 10) !== workDate
+        )
+    ) {
+        throw new AppError(
+            "Cần kiểm tra lại thời điểm khách đến.",
+            409
+        );
+    }
+
+    // Kiểm tra tổng thời lượng dịch vụ của lịch hẹn.
+    const minutes = row.totalDuration;
+
+    if (
+        !Number.isInteger(minutes) ||
+        minutes <= 0 ||
+        minutes % SLOT_MINUTES !== 0
+    ) {
+        throw new AppError(
+            "Thời lượng dịch vụ không hợp lệ.",
+            409
+        );
+    }
+
+    // Khách đến sớm giữ giờ hẹn, khách đến muộn tính từ hiện tại.
+    const start = Math.max(
+        row.startTime.getTime(),
+        now.getTime()
+    );
+
+    // Tính giờ kết thúc dự kiến theo thời lượng đã đặt.
+    const end = start + minutes * 60000;
+
+    // Làm tròn xuống để xác định khung giờ đầu tiên.
+    const first = Math.floor(start / slotMs) * slotMs;
+
+    // Tính số khung giờ thực tế cần giữ.
+    const count = Math.ceil((end - first) / slotMs);
+
+    // Kiểm tra ca làm việc liên tục của nhân viên.
+    const covered = rules.coversWorkingTime({
+        employeeId: row.employeeId,
+        workDate,
+        schedules,
+        startTime: localTime(
+            new Date(first)
+        ).slice(11, 16),
+        requiredSlots: count,
+        allowAdjacent: true,
+    });
+
+    if (!covered) {
+        throw new AppError(
+            "Nhân viên không còn đủ thời gian làm việc liên tục.",
+            409
+        );
+    }
+
+    // Tạo danh sách khung giờ cần sử dụng.
+    const slotTimes = [];
+
+    for (let time = first; time < end; time += slotMs) {
+        slotTimes.push(new Date(time));
+    }
+
+    // Kiểm tra trùng lịch của nhân viên và thú cưng.
+    const conflict = await repo.findCheckInConflict(
+        row,
+        slotTimes,
+        tx
+    );
+
+    if (conflict) {
+        throw new AppError(
+            "Nhân viên hoặc thú cưng đã có lịch khác trong thời gian này.",
+            409
+        );
+    }
+
+    // Trả dữ liệu đã kiểm tra cho bước tiếp nhận chính thức.
+    return {
+        row,
+        now,
+        arrivedAt: row.arrivedAt ?? now,
+        serviceStart: new Date(start),
+        serviceEnd: new Date(end),
+        slotTimes,
+    };
+}

@@ -97,6 +97,14 @@ import {
     checkInAppointmentSchema,
 } from "./appointment-check-in.validation.js";
 
+import {
+    reEstimateAppointment,
+} from "./appointment-re-estimate.controller.js";
+
+import {
+    reEstimateAppointmentSchema,
+} from "./appointment-re-estimate.validation.js";
+
 const router = Router();
 
 
@@ -311,6 +319,15 @@ router.patch(
     authorize(USER_ROLES.ADMIN, USER_ROLES.STAFF),
     validate(checkInAppointmentSchema),
     checkInAppointment
+);
+
+// AP19 - Báo giá lại trước khi tiếp nhận thú cưng.
+router.post(
+    "/:id/re-estimate",
+    authenticate,
+    authorize(USER_ROLES.ADMIN, USER_ROLES.STAFF),
+    validate(reEstimateAppointmentSchema),
+    reEstimateAppointment
 );
 
 export default router;

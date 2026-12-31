@@ -28,6 +28,9 @@ import {
     PET_FUR_TYPES,
 } from "../../constants/pet.constant.js";
 
+import * as actualPriceRepository
+    from "./service-estimate.repository.js";
+
 import * as repo from "./service-estimate.repository.js";
 
 // Xác định phạm vi khách hàng theo vai trò tài khoản
@@ -389,3 +392,139 @@ export async function estimate(
     // Giữ nguyên cấu trúc phản hồi của API báo giá.
     return result.quote;
 }
+
+// Xác định có cần áp dụng mức giá mới cho từng dịch vụ hay không.
+function chooseActualPrice(appointment, body, detail, price) {
+    const oldWeight = Number(appointment.weight);
+
+    const minWeight = Number(price.minWeight);
+
+    const maxWeight = price.maxWeight === null
+        ? null
+        : Number(price.maxWeight);
+
+    // Giữ giá đã đặt nếu loại lông và khoảng cân nặng không đổi.
+    const sameTier =
+        appointment.furType === body.furType &&
+        oldWeight >= minWeight &&
+        (maxWeight === null || oldWeight < maxWeight);
+
+    if (sameTier) {
+        return {
+            ...price,
+            price: detail.price,
+            duration: detail.duration,
+        };
+    }
+
+    // Áp dụng giá hiện hành nếu điều kiện tính giá thay đổi.
+    return price;
+}
+
+// Báo giá theo thông tin thực tế của thú cưng tại lần hẹn.
+export async function estimateActualServices(
+    appointment,
+    details,
+    body,
+    transaction
+) {
+    // Kiểm tra lịch hẹn có dịch vụ.
+    if (!details.length) {
+        throw new AppError(
+            "Lịch hẹn không có dịch vụ.",
+            409
+        );
+    }
+
+    // Lấy danh sách dịch vụ từ lịch hẹn.
+    const ids = details.map(
+        detail => detail.serviceId
+    );
+
+    // Kiểm tra dịch vụ bị trùng.
+    if (new Set(ids).size !== ids.length) {
+        throw new AppError(
+            "Lịch hẹn có dịch vụ bị trùng.",
+            409
+        );
+    }
+
+    // Lấy thú cưng thuộc đúng khách hàng của lịch hẹn.
+    const pet = await actualPriceRepository.findPet(
+        appointment.petId,
+        {
+            id: appointment.customerId,
+        },
+        transaction
+    );
+
+    if (!pet || pet.customerId !== appointment.customerId) {
+        throw new AppError(
+            "Không tìm thấy thú cưng phù hợp.",
+            404
+        );
+    }
+
+    // Tái sử dụng kiểm tra hồ sơ thú cưng của phần 12.
+    checkPet(pet);
+
+    // Tạo dữ liệu tạm để tính giá, không cập nhật hồ sơ Pet.
+    const actualPet = pet.get({
+        plain: true,
+    });
+
+    actualPet.weight = body.weight;
+    actualPet.furType = body.furType;
+
+    // Kiểm tra dịch vụ và thành phần combo.
+    const rows = await actualPriceRepository.findSelection(
+        ids,
+        transaction
+    );
+
+    const items = checkSelection(rows, ids);
+
+    // Tra bảng giá theo cân nặng và loại lông thực tế.
+    const prices = await actualPriceRepository.findPrices(
+        ids,
+        actualPet,
+        transaction
+    );
+
+    // Ánh xạ chi tiết dịch vụ đã đặt.
+    const detailMap = new Map(
+        details.map(detail => [
+            detail.serviceId,
+            detail,
+        ])
+    );
+
+    // Xác định mức giá áp dụng cho từng dịch vụ.
+    const actualPrices = prices.map(price => {
+        const detail = detailMap.get(
+            Number(price.serviceId)
+        );
+
+        if (!detail) {
+            throw new AppError(
+                "Dữ liệu dịch vụ không hợp lệ.",
+                409
+            );
+        }
+
+        return chooseActualPrice(
+            appointment,
+            body,
+            detail,
+            price
+        );
+    });
+
+    // Tái sử dụng logic tổng hợp giá và thời lượng của ES01.
+    return summarize(
+        actualPet,
+        items,
+        actualPrices
+    );
+}
+

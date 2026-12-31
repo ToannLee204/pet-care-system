@@ -143,11 +143,10 @@ export function findPrices(
         `
         SELECT
             p.service_id AS serviceId,
-
             p.price,
-
-            p.duration
-
+            p.duration,
+            p.min_weight AS minWeight,
+            p.max_weight AS maxWeight
         ${priceSource}
 
         AND p.service_id IN (:ids)

@@ -1,5 +1,9 @@
 import { z } from "zod";
 
+import {
+    paginationQuerySchema,
+} from "../../validations/pagination.validation.js";
+
 // Kiểm tra ID trên đường dẫn.
 const idSchema = z.string()
     .regex(/^[1-9]\d{0,9}$/, {
@@ -76,4 +80,26 @@ export const updateCareRecordSchema = z.strictObject({
             message: "Cần cung cấp ít nhất một thông tin cần sửa.",
         }
     ),
+});
+
+// CR03 - Kiểm tra yêu cầu xem nhật ký theo lịch hẹn.
+export const getAppointmentCareRecordsSchema = z.strictObject({
+    params: z.strictObject({
+        id: idSchema,
+    }),
+
+    query: paginationQuerySchema,
+
+    body: z.strictObject({}).optional(),
+});
+
+// CR04 - Kiểm tra yêu cầu xem lịch sử chăm sóc theo thú cưng.
+export const getPetCareHistorySchema = z.strictObject({
+    params: z.strictObject({
+        id: idSchema,
+    }),
+
+    query: paginationQuerySchema,
+
+    body: z.strictObject({}).optional(),
 });

@@ -15,11 +15,13 @@ import {
 import {
     createCareRecordSchema,
     updateCareRecordSchema,
+    getAppointmentCareRecordsSchema,
 } from "./care-record.validation.js";
 
 import {
     createCareRecord,
     updateCareRecord,
+    getAppointmentCareRecords,
 } from "./care-record.controller.js";
 
 import careImageRoutes
@@ -44,6 +46,18 @@ router.patch(
     authorize(USER_ROLES.STAFF),
     validate(updateCareRecordSchema),
     updateCareRecord
+);
+
+// CR03 - Xem nhật ký chăm sóc của một lịch hẹn.
+router.get(
+    "/",
+    authorize(
+        USER_ROLES.ADMIN,
+        USER_ROLES.STAFF,
+        USER_ROLES.CUSTOMER
+    ),
+    validate(getAppointmentCareRecordsSchema),
+    getAppointmentCareRecords
 );
 
 // Quản lý hình ảnh của từng nhật ký chăm sóc.

@@ -15,6 +15,14 @@ import {
     deletePetSchema
 } from "./pet.validation.js";
 
+import {
+    getPetCareHistory,
+} from "../care-record/care-record.controller.js";
+
+import {
+    getPetCareHistorySchema,
+} from "../care-record/care-record.validation.js";
+
 import * as petController from "./pet.controller.js";
 
 import {
@@ -48,6 +56,19 @@ router.get(
     authorize(USER_ROLES.ADMIN),
     validate(getPetsSchema),
     petController.getPets
+);
+
+// CR04 - Xem lịch sử chăm sóc của thú cưng.
+router.get(
+    "/:id/care-history",
+    authenticate,
+    authorize(
+        USER_ROLES.ADMIN,
+        USER_ROLES.STAFF,
+        USER_ROLES.CUSTOMER
+    ),
+    validate(getPetCareHistorySchema),
+    getPetCareHistory
 );
 
 // Admin và khách hàng xem chi tiết thú cưng theo phạm vi được phép

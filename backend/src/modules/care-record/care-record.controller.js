@@ -37,3 +37,37 @@ export async function updateCareRecord(req, res) {
         data,
     });
 }
+
+// CR03 - Xem nhật ký chăm sóc theo lịch hẹn.
+export async function getAppointmentCareRecords(req, res) {
+    const result = await service.getAppointmentCareRecords(
+        req.user,
+        req.validated.params.id,
+        req.validated.query
+    );
+
+    res.set("Cache-Control", "private, no-store");
+
+    return sendSuccess(res, {
+        message: "Lấy nhật ký chăm sóc thành công.",
+        data: result.data,
+        pagination: result.pagination,
+    });
+}
+
+// CR04 - Xem lịch sử chăm sóc theo thú cưng.
+export async function getPetCareHistory(req, res) {
+    const result = await service.getPetCareHistory(
+        req.user,
+        req.validated.params.id,
+        req.validated.query
+    );
+
+    res.set("Cache-Control", "private, no-store");
+
+    return sendSuccess(res, {
+        message: "Lấy lịch sử chăm sóc thành công.",
+        data: result.data,
+        pagination: result.pagination,
+    });
+}

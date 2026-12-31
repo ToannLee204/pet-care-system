@@ -115,6 +115,14 @@ import {
     startAppointmentSchema,
 } from "./appointment-start.validation.js";
 
+import {
+    estimateAdditionalAppointmentServices,
+} from "./appointment-additional.controller.js";
+
+import {
+    additionalEstimateSchema,
+} from "./appointment-additional.validation.js";
+
 const router = Router();
 
 
@@ -356,6 +364,15 @@ router.patch(
     authorize(USER_ROLES.STAFF),
     validate(startAppointmentSchema),
     startAppointment
+);
+
+// AP22 - Báo giá dịch vụ phát sinh.
+router.post(
+    "/:id/additional-services/estimate",
+    authenticate,
+    authorize(USER_ROLES.ADMIN, USER_ROLES.STAFF),
+    validate(additionalEstimateSchema),
+    estimateAdditionalAppointmentServices
 );
 
 export default router;

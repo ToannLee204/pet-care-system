@@ -528,3 +528,62 @@ export async function estimateActualServices(
     );
 }
 
+// Tính giá các dịch vụ phát sinh theo thông tin đã xác nhận trên lịch.
+export async function estimateAdditionalServices(
+    appointment,
+    serviceIds,
+    transaction
+) {
+    // Lấy hồ sơ thú cưng thuộc đúng khách hàng.
+    const pet = await actualPriceRepository.findPet(
+        appointment.petId,
+        {
+            id: appointment.customerId,
+        },
+        transaction
+    );
+
+    if (!pet || pet.customerId !== appointment.customerId) {
+        throw new AppError(
+            "Không tìm thấy thú cưng phù hợp.",
+            404
+        );
+    }
+
+    // Kiểm tra trạng thái thú cưng, giống và loại thú cưng.
+    checkPet(pet);
+
+    // Sử dụng thông tin đã xác nhận tại lần chăm sóc hiện tại.
+    const actualPet = pet.get({
+        plain: true,
+    });
+
+    actualPet.weight = Number(appointment.weight);
+    actualPet.furType = appointment.furType;
+
+    // Lấy danh sách dịch vụ và thành phần combo mới.
+    const rows = await actualPriceRepository.findSelection(
+        serviceIds,
+        transaction
+    );
+
+    // Kiểm tra dịch vụ hợp lệ và trùng thành phần trong nhóm mới.
+    const items = checkSelection(
+        rows,
+        serviceIds
+    );
+
+    // Tra bảng giá hiện hành của các dịch vụ phát sinh.
+    const prices = await actualPriceRepository.findPrices(
+        serviceIds,
+        actualPet,
+        transaction
+    );
+
+    // Tổng hợp tiền và thời lượng dịch vụ phát sinh.
+    return summarize(
+        actualPet,
+        items,
+        prices
+    );
+}

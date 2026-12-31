@@ -120,7 +120,21 @@ const Appointment = sequelize.define(
                 this.checkedInAt instanceof Date &&
                 this.checkedInAt.getTime() === value.getTime();
 
-            if (this.bookingSource === "WALK_IN" || atCheckIn) {
+            // Cho phép giờ bắt đầu thực tế khi đang thực hiện dịch vụ.
+            const atServiceStart =
+                [
+                    "IN_PROGRESS",
+                    "READY_FOR_PICKUP",
+                    "COMPLETED",
+                ].includes(this.status) &&
+                this.startedAt instanceof Date &&
+                this.startedAt.getTime() === value.getTime();
+
+            if (
+                this.bookingSource === "WALK_IN" ||
+                atCheckIn ||
+                atServiceStart
+            ) {
                 return;
             }
 

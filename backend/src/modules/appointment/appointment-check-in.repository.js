@@ -133,6 +133,66 @@ export function findCheckInConflict(row, slotTimes, tx) {
     });
 }
 
+// Đồng bộ khung giờ khi thời gian phục vụ thay đổi.
+export async function syncReservedSlots(row, slotTimes, tx) {
+    // Khóa các khung giờ hiện tại của lịch hẹn.
+    const slots = await ReservedSlot.findAll({
+        where: {
+            appointmentId: row.id,
+        },
+
+        attributes: ["id", "slotTime"],
+
+        transaction: tx,
+        lock: tx.LOCK.UPDATE,
+    });
+
+    // Xác định các khung giờ cần giữ.
+    const needed = new Set(
+        slotTimes.map(time => time.getTime())
+    );
+
+    const removeIds = [];
+
+    // Loại các khung đã có khỏi danh sách cần bổ sung.
+    for (const slot of slots) {
+        if (!needed.delete(slot.slotTime.getTime())) {
+            removeIds.push(slot.id);
+        }
+    }
+
+    // Bổ sung những khung giờ còn thiếu.
+    if (needed.size > 0) {
+        await ReservedSlot.bulkCreate(
+            Array.from(needed, time => ({
+                appointmentId: row.id,
+                employeeId: row.employeeId,
+                petId: row.petId,
+                slotTime: new Date(time),
+            })),
+            {
+                transaction: tx,
+                validate: true,
+            }
+        );
+    }
+
+    // Giải phóng các khung không còn sử dụng.
+    if (removeIds.length > 0) {
+        await ReservedSlot.destroy({
+            where: {
+                appointmentId: row.id,
+
+                id: {
+                    [Op.in]: removeIds,
+                },
+            },
+
+            transaction: tx,
+        });
+    }
+}
+
 // Đồng bộ khung giữ chỗ và ghi nhận tiếp nhận trong cùng giao dịch.
 export async function saveCheckIn(plan, userId, tx) {
     const {
@@ -152,57 +212,12 @@ export async function saveCheckIn(plan, userId, tx) {
         endTime: row.endTime,
     };
 
-    // Khóa toàn bộ khung giờ hiện tại của lịch hẹn.
-    const slots = await ReservedSlot.findAll({
-        where: {
-            appointmentId: row.id,
-        },
-        attributes: ["id", "slotTime"],
-        transaction: tx,
-        lock: tx.LOCK.UPDATE,
-    });
-
-    // Xác định các khung giờ cần giữ và cần loại bỏ.
-    const needed = new Set(
-        slotTimes.map(time => time.getTime())
+    // Đồng bộ khung giờ phục vụ sau khi tiếp nhận.
+    await syncReservedSlots(
+        row,
+        slotTimes,
+        tx
     );
-
-    const removeIds = [];
-
-    for (const slot of slots) {
-        if (!needed.delete(slot.slotTime.getTime())) {
-            removeIds.push(slot.id);
-        }
-    }
-
-    // Bổ sung các khung giờ còn thiếu.
-    if (needed.size > 0) {
-        await ReservedSlot.bulkCreate(
-            Array.from(needed, time => ({
-                appointmentId: row.id,
-                employeeId: row.employeeId,
-                petId: row.petId,
-                slotTime: new Date(time),
-            })),
-            {
-                transaction: tx,
-                validate: true,
-            }
-        );
-    }
-
-    // Giải phóng các khung cũ không còn sử dụng.
-    if (removeIds.length > 0) {
-        await ReservedSlot.destroy({
-            where: {
-                appointmentId: row.id,
-                id: {
-                    [Op.in]: removeIds,
-                },
-            },
-            transaction: tx,
-        });
-    }
 
     // Lưu trạng thái trước khi cập nhật.
     const oldStatus = row.status;

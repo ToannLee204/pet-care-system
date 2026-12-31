@@ -106,6 +106,15 @@ import {
     reEstimateAppointmentSchema,
     confirmAdjustedCheckInSchema,
 } from "./appointment-re-estimate.validation.js";
+
+import {
+    startAppointment,
+} from "./appointment-start.controller.js";
+
+import {
+    startAppointmentSchema,
+} from "./appointment-start.validation.js";
+
 const router = Router();
 
 
@@ -338,6 +347,15 @@ router.post(
     authorize(USER_ROLES.ADMIN, USER_ROLES.STAFF),
     validate(confirmAdjustedCheckInSchema),
     confirmAdjustedCheckIn
+);
+
+// AP21 - Nhân viên bắt đầu chăm sóc thú cưng.
+router.patch(
+    "/:id/start",
+    authenticate,
+    authorize(USER_ROLES.STAFF),
+    validate(startAppointmentSchema),
+    startAppointment
 );
 
 export default router;

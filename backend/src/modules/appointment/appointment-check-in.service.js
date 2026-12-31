@@ -33,7 +33,7 @@ function localTime(date) {
 }
 
 // Kiểm tra toàn bộ điều kiện trước khi tiếp nhận thú cưng.
-export async function prepareCheckIn(user, id, tx, proposedDuration = null) {
+async function prepareServiceWindow(user, id, tx, proposedDuration = null,starting = false) {
     // Kiểm tra quyền người thực hiện.
     if (
         !user?.id ||
@@ -41,6 +41,14 @@ export async function prepareCheckIn(user, id, tx, proposedDuration = null) {
     ) {
         throw new AppError(
             "Bạn không có quyền tiếp nhận thú cưng.",
+            403
+        );
+    }
+
+    // Chỉ nhân viên được phép trực tiếp bắt đầu chăm sóc.
+    if (starting && user.role !== USER_ROLES.STAFF) {
+        throw new AppError(
+            "Chỉ nhân viên được phép bắt đầu chăm sóc.",
             403
         );
     }
@@ -72,16 +80,32 @@ export async function prepareCheckIn(user, id, tx, proposedDuration = null) {
         workDate,
     } = context;
 
-    // Chỉ tiếp nhận lịch đã xác nhận và chưa bắt đầu chăm sóc.
-    if (
-        row.status !== APPOINTMENT_STATUSES.CONFIRMED ||
-        row.checkedInAt !== null ||
-        row.startedAt !== null
-    ) {
-        throw new AppError(
-            "Lịch hẹn không còn đủ điều kiện tiếp nhận.",
-            409
-        );
+    // Kiểm tra trạng thái tương ứng với thao tác hiện tại.
+    if (starting) {
+        // Thú cưng phải được tiếp nhận trước khi chăm sóc.
+        if (
+            row.status !== APPOINTMENT_STATUSES.CHECKED_IN ||
+            !row.checkedInAt ||
+            !row.arrivedAt ||
+            row.startedAt !== null
+        ) {
+            throw new AppError(
+                "Lịch hẹn chưa đủ điều kiện bắt đầu chăm sóc.",
+                409
+            );
+        }
+    } else {
+        // Kiểm tra điều kiện tiếp nhận ban đầu.
+        if (
+            row.status !== APPOINTMENT_STATUSES.CONFIRMED ||
+            row.checkedInAt !== null ||
+            row.startedAt !== null
+        ) {
+            throw new AppError(
+                "Lịch hẹn không còn đủ điều kiện tiếp nhận.",
+                409
+            );
+        }
     }
 
     // Kiểm tra thú cưng và chủ sở hữu.
@@ -107,6 +131,23 @@ export async function prepareCheckIn(user, id, tx, proposedDuration = null) {
     const now = new Date(
         Math.floor(Date.now() / 1000) * 1000
     );
+
+    // Kiểm tra thời điểm thực tế trước khi bắt đầu chăm sóc.
+    if (starting) {
+        if (now < row.checkedInAt) {
+            throw new AppError(
+                "Thời điểm bắt đầu không được trước thời điểm tiếp nhận.",
+                409
+            );
+        }
+
+        if (now < row.startTime) {
+            throw new AppError(
+                "Chưa đến giờ thực hiện dịch vụ.",
+                409
+            );
+        }
+    }
 
     // Chỉ tiếp nhận trong ngày hẹn.
     if (localTime(now).slice(0, 10) !== workDate) {
@@ -237,4 +278,31 @@ export function checkInAppointment(user, id, body) {
             tx
         );
     });
+}
+
+// Chuẩn bị dữ liệu cho AP18 và AP20 khi tiếp nhận thú cưng.
+export function prepareCheckIn(
+    user,
+    id,
+    tx,
+    proposedDuration = null
+) {
+    return prepareServiceWindow(
+        user,
+        id,
+        tx,
+        proposedDuration,
+        false
+    );
+}
+
+// Chuẩn bị dữ liệu khi nhân viên bắt đầu chăm sóc.
+export function prepareCareStart(user, id, tx) {
+    return prepareServiceWindow(
+        user,
+        id,
+        tx,
+        null,
+        true
+    );
 }

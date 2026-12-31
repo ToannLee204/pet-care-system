@@ -125,6 +125,9 @@ import {
     confirmAdditionalServicesSchema,
 } from "./appointment-additional.validation.js";
 
+import careRecordRoutes
+    from "../care-record/care-record.route.js";
+
 const router = Router();
 
 
@@ -384,6 +387,13 @@ router.post(
     authorize(USER_ROLES.ADMIN, USER_ROLES.STAFF),
     validate(confirmAdditionalServicesSchema),
     confirmAdditionalServices
+);
+
+// Quản lý nhật ký chăm sóc thuộc từng lịch hẹn.
+router.use(
+    "/:id/care-records",
+    authenticate,
+    careRecordRoutes
 );
 
 export default router;

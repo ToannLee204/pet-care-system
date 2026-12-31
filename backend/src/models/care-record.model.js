@@ -52,11 +52,26 @@ const CareRecord = sequelize.define(
       allowNull: false,
       defaultValue: false,
     },
+
+    // Lưu các phiên bản trước khi chỉnh sửa nhật ký.
+    editHistory: {
+        type: DataTypes.JSON,
+        allowNull: true,
+        defaultValue: null,
+        field: "edit_history",
+    },
+
   },
   {
     tableName: "care_records",
     timestamps: true,
     underscored: true,
+    // Mặc định không trả lịch sử chỉnh sửa nội bộ.
+    defaultScope: {
+        attributes: {
+            exclude: ["editHistory"],
+        },
+    },
 
     indexes: [
       {

@@ -51,6 +51,36 @@ async function resolveInvoiceScope(user) {
     );
 }
 
+// Xác định phạm vi hóa đơn thuộc khách hàng đang đăng nhập
+async function resolveCustomerInvoiceScope(user) {
+    // Chỉ cho phép tài khoản khách hàng truy cập hóa đơn cá nhân
+    if (user.role !== USER_ROLES.CUSTOMER) {
+        throw new AppError(
+            "Bạn không có quyền truy cập hóa đơn cá nhân.",
+            HTTP_STATUS.FORBIDDEN
+        );
+    }
+
+    // Tìm hồ sơ khách hàng từ tài khoản đã xác thực
+    const customer = await authRepository.findCustomerByUserId(
+        user.id
+    );
+
+    // Không xử lý nếu tài khoản chưa có hồ sơ khách hàng hợp lệ
+    if (!customer) {
+        throw new AppError(
+            "Không tìm thấy hồ sơ khách hàng.",
+            HTTP_STATUS.NOT_FOUND
+        );
+    }
+
+    // Sử dụng ID hồ sơ khách hàng để giới hạn phạm vi hóa đơn
+    return {
+        type: "CUSTOMER",
+        customerId: customer.id,
+    };
+}
+
 // Lấy danh sách hóa đơn theo quyền truy cập của ADMIN hoặc STAFF
 export async function getInvoices(user, query) {
     // Xác định phạm vi hóa đơn được phép truy cập
@@ -103,3 +133,54 @@ export async function getInvoiceById(user, invoiceId) {
     return invoice;
 }
 
+// IN03 - Lấy danh sách hóa đơn của khách hàng đang đăng nhập
+export async function getMyInvoices(user, query) {
+    // Xác định hồ sơ khách hàng từ tài khoản hiện tại
+    const scope = await resolveCustomerInvoiceScope(user);
+
+    // Lấy thông tin phân trang đã được chuẩn hóa
+    const {
+        limit,
+        offset,
+    } = getPaginationOptions(query);
+
+    // Truy vấn hóa đơn thuộc khách hàng đang đăng nhập
+    const {
+        rows,
+        count,
+    } = await invoiceQueryRepository.findInvoices({
+        scope,
+        filters: query,
+        limit,
+        offset,
+    });
+
+    // Trả danh sách hóa đơn và thông tin phân trang
+    return {
+        data: rows,
+        pagination: buildPagination(query, count),
+    };
+}
+
+// IN04 - Lấy chi tiết hóa đơn của khách hàng đang đăng nhập
+export async function getMyInvoiceById(user, invoiceId) {
+    // Xác định phạm vi hóa đơn của khách hàng hiện tại
+    const scope = await resolveCustomerInvoiceScope(user);
+
+    // Truy vấn đồng thời theo ID hóa đơn và quyền sở hữu
+    const invoice =
+        await invoiceQueryRepository.findInvoiceDetailById(
+            invoiceId,
+            scope
+        );
+
+    // Không tiết lộ sự tồn tại của hóa đơn thuộc khách hàng khác
+    if (!invoice) {
+        throw new AppError(
+            "Không tìm thấy hóa đơn.",
+            HTTP_STATUS.NOT_FOUND
+        );
+    }
+
+    return invoice;
+}

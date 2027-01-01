@@ -19,6 +19,8 @@ import {
 import {
     getInvoicesSchema,
     getInvoiceByIdSchema,
+    getMyInvoicesSchema,
+    getMyInvoiceByIdSchema,
 } from "./invoice.validation.js";
 
 import * as invoiceController from "./invoice.controller.js";
@@ -27,6 +29,26 @@ const router = Router();
 
 // Tất cả chức năng hóa đơn đều yêu cầu đăng nhập
 router.use(authenticate);
+
+// ============================================================
+// HÓA ĐƠN CÁ NHÂN DÀNH CHO KHÁCH HÀNG
+// ============================================================
+
+// IN03 - Xem danh sách hóa đơn cá nhân
+router.get(
+    "/my",
+    authorize(USER_ROLES.CUSTOMER),
+    validate(getMyInvoicesSchema),
+    invoiceController.getMyInvoices
+);
+
+// IN04 - Xem chi tiết hóa đơn cá nhân
+router.get(
+    "/my/:id",
+    authorize(USER_ROLES.CUSTOMER),
+    validate(getMyInvoiceByIdSchema),
+    invoiceController.getMyInvoiceById
+);
 
 // ============================================================
 // HÓA ĐƠN DÀNH CHO ADMIN VÀ STAFF

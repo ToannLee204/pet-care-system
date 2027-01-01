@@ -27,6 +27,14 @@ import {
     getVnpayReviewQueueSchema,
 } from "./payment-reconciliation.validation.js";
 
+import {
+    getPaymentsSchema,
+    getPaymentByIdSchema,
+} from "./payment.validation.js";
+
+import * as historyController
+    from "./payment-history.controller.js";
+
 import * as reconciliationController
     from "./payment-reconciliation.controller.js";
 
@@ -66,6 +74,22 @@ router.get(
     reconciliationController.getVnpayReviewQueue
 );
 
+// PM06 - Quản trị viên xem danh sách lịch sử thanh toán
+router.get(
+    "/",
+    authenticate,
+    authorize(USER_ROLES.ADMIN),
+    validate(getPaymentsSchema),
+    historyController.getPayments
+);
 
+// PM07 - Quản trị viên xem chi tiết khoản thanh toán
+router.get(
+    "/:id",
+    authenticate,
+    authorize(USER_ROLES.ADMIN),
+    validate(getPaymentByIdSchema),
+    historyController.getPaymentById
+);
 
 export default router;

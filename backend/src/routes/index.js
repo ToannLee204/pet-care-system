@@ -14,6 +14,7 @@ import publicRoutes from "../modules/public/public.route.js";
 import shiftRoutes from "../modules/shift/shift.route.js";
 import employeeScheduleRoutes from "../modules/employee-schedule/employee-schedule.route.js";
 import appointmentRoutes from "../modules/appointment/appointment.route.js";
+import invoiceRoutes from "../modules/invoice/invoice.route.js";
 const router = express.Router();
 
 router.get("/health", (req, res) => {
@@ -52,5 +53,7 @@ router.use("/shifts", shiftRoutes);
 router.use("/employee-schedules", employeeScheduleRoutes);
 // Quản lý lịch hẹn và đặt lịch chăm sóc thú cưng.
 router.use("/appointments", appointmentRoutes);
+// Quản lý hóa đơn dịch vụ chăm sóc thú cưng
+router.use("/invoices", invoiceRoutes);
 
 export default router;

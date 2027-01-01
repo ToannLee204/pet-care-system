@@ -5,6 +5,7 @@ import {
 import {
     sendSuccess,
 } from "../../utils/api-response.util.js";
+import * as vnpayIpnService from "./vnpay-ipn.service.js";
 
 import * as paymentService from "./payment.service.js";
 import * as vnpayService from "./vnpay.service.js";
@@ -74,4 +75,22 @@ export async function handleVnpayReturn(req, res) {
             paymentConfirmed: result.paymentConfirmed,
         },
     });
+}
+
+// PM04 - Tiếp nhận thông báo kết quả thanh toán từ VNPay
+export async function handleVnpayIpn(req, res) {
+    // Ngăn lưu bộ nhớ đệm và chuyển tiếp thông tin URL
+    res.set({
+        "Cache-Control": "no-store",
+        "Referrer-Policy": "no-referrer",
+    });
+
+    // Chuyển nguyên dữ liệu query cho Service kiểm tra
+    // chữ ký và xử lý kết quả thanh toán
+    const result = await vnpayIpnService.handleVnpayIpn(
+        req.query
+    );
+
+    // Trả kết quả theo đúng cấu trúc phản hồi IPN của VNPay
+    return res.status(HTTP_STATUS.OK).json(result);
 }

@@ -251,3 +251,34 @@ export function verifyVnpaySignature(
         receivedSignature
     );
 }
+
+// Chuyển thời điểm thanh toán VNPay GMT+7 thành đối tượng Date
+export function parseVnpayPayDate(value) {
+    // Kiểm tra định dạng yyyyMMddHHmmss
+    if (
+        typeof value !== "string" ||
+        !/^\d{14}$/.test(value)
+    ) {
+        return null;
+    }
+
+    // Chuyển sang chuỗi thời gian ISO có múi giờ Việt Nam
+    const isoDate = value.replace(
+        /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})$/,
+        "$1-$2-$3T$4:$5:$6+07:00"
+    );
+
+    const date = new Date(isoDate);
+
+    // Loại bỏ ngày giờ không hợp lệ
+    if (!Number.isFinite(date.getTime())) {
+        return null;
+    }
+
+    // Ngăn JavaScript tự điều chỉnh ngày không tồn tại
+    if (formatVnpayDate(date) !== value) {
+        return null;
+    }
+
+    return date;
+}

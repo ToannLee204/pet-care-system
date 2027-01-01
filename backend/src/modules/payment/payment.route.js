@@ -11,6 +11,25 @@ import {
 import * as paymentController
     from "./payment.controller.js";
 
+import {
+    authenticate,
+} from "../../middlewares/auth.middleware.js";
+
+import {
+    authorize,
+} from "../../middlewares/authorize.middleware.js";
+
+import {
+    USER_ROLES,
+} from "../../constants/user.constant.js";
+
+import {
+    getVnpayReviewQueueSchema,
+} from "./payment-reconciliation.validation.js";
+
+import * as reconciliationController
+    from "./payment-reconciliation.controller.js";
+
 const router = Router();
 
 // ============================================================
@@ -25,5 +44,28 @@ router.get(
 
     paymentController.handleVnpayReturn
 );
+
+// PM04 - Nhận thông báo kết quả thanh toán từ VNPay
+// Chỉ cho phép GET thực hiện nghiệp vụ IPN
+router.head("/vnpay/ipn", (req, res) => {
+    return res.set("Allow", "GET").sendStatus(405);
+});
+
+router.get(
+    "/vnpay/ipn",
+    paymentController.handleVnpayIpn
+);
+
+// PM05 - Quản trị viên xem danh sách giao dịch
+// VNPay quá hạn hoặc cần đối soát
+router.get(
+    "/vnpay/reconciliation",
+    authenticate,
+    authorize(USER_ROLES.ADMIN),
+    validate(getVnpayReviewQueueSchema),
+    reconciliationController.getVnpayReviewQueue
+);
+
+
 
 export default router;

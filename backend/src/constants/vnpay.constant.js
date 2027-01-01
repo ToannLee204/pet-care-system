@@ -70,3 +70,17 @@ export const VNPAY_RETURN_MESSAGES = Object.freeze({
         "Giao dịch cần được đối soát. Vui lòng liên hệ cửa hàng trước khi thanh toán lại.",
 });
 
+// Nội dung phản hồi kết quả tiếp nhận IPN cho VNPay
+export const VNPAY_IPN_MESSAGES = Object.freeze({
+    SUCCESS: "Confirm Success",
+
+    ORDER_NOT_FOUND: "Order not found",
+
+    ORDER_ALREADY_CONFIRMED: "Order already confirmed",
+
+    INVALID_AMOUNT: "Invalid amount",
+
+    INVALID_SIGNATURE: "Invalid checksum",
+
+    UNKNOWN_ERROR: "Unknown error",
+});

@@ -16,6 +16,7 @@ import employeeScheduleRoutes from "../modules/employee-schedule/employee-schedu
 import appointmentRoutes from "../modules/appointment/appointment.route.js";
 import invoiceRoutes from "../modules/invoice/invoice.route.js";
 import paymentRoutes from "../modules/payment/payment.route.js";
+import reviewRoutes from "../modules/review/review.route.js";
 const router = express.Router();
 
 router.get("/health", (req, res) => {
@@ -58,5 +59,7 @@ router.use("/appointments", appointmentRoutes);
 router.use("/invoices", invoiceRoutes);
 // Quản lý thanh toán và tiếp nhận kết quả VNPay
 router.use("/payments", paymentRoutes);
+// Quản lý đánh giá và phản hồi
+router.use("/reviews", reviewRoutes);
 
 export default router;

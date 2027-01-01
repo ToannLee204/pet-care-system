@@ -33,3 +33,29 @@ export async function createReview(req, res) {
         data: review,
     });
 }
+
+// RV02 - Xử lý yêu cầu xem danh sách đánh giá cá nhân
+export async function getMyReviews(req, res) {
+    // Lấy mã tài khoản từ middleware xác thực
+    const userId = req.user.id;
+
+    // Lấy bộ lọc và thông tin phân trang đã được kiểm tra
+    const query = req.validated.query;
+
+    // Truy vấn danh sách đánh giá của tài khoản hiện tại
+    const result = await reviewService.getMyReviews(
+        userId,
+        query
+    );
+
+    // Không lưu bộ nhớ đệm dữ liệu cá nhân
+    res.set("Cache-Control", "private, no-store");
+
+    // Trả danh sách đánh giá và thông tin phân trang
+    return sendSuccess(res, {
+        statusCode: HTTP_STATUS.OK,
+        message: "Lấy danh sách đánh giá của tôi thành công",
+        data: result.data,
+        pagination: result.pagination,
+    });
+}

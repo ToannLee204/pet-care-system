@@ -1,5 +1,8 @@
 import { Buffer } from "node:buffer";
 import { z } from "zod";
+import {
+    paginationQuerySchema,
+} from "../../validations/pagination.validation.js";
 
 // Kiểm tra ID trên URL theo kiểu INT UNSIGNED
 const idSchema = z
@@ -52,6 +55,17 @@ const reviewParams = z.strictObject({
 // Không cho phép truyền thêm query không cần thiết
 const emptyQuery = z.strictObject({}).optional();
 
+// Kiểm tra bộ lọc số sao trên URL
+const ratingQuerySchema = z
+    .string({
+        error: "Số sao phải là chuỗi số hợp lệ",
+    })
+    .regex(
+        /^[1-5]$/,
+        "Số sao phải là số nguyên từ 1 đến 5"
+    )
+    .transform(Number);
+
 // RV01 - Kiểm tra dữ liệu khách hàng gửi đánh giá
 export const createReviewSchema = z.strictObject({
     params: z.strictObject({
@@ -100,4 +114,17 @@ export const updateReviewVisibilitySchema = z.strictObject({
             error: "Trạng thái hiển thị phải là true hoặc false",
         }),
     }),
+});
+
+// RV02 - Kiểm tra tham số danh sách đánh giá của khách hàng
+export const getMyReviewsSchema = z.strictObject({
+    params: z.strictObject({}),
+
+    query: paginationQuerySchema
+        .extend({
+            rating: ratingQuerySchema.optional(),
+        })
+        .strict(),
+
+    body: z.strictObject({}).optional(),
 });

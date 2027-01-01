@@ -9,6 +9,11 @@ import {
     APPOINTMENT_STATUSES,
 } from "../../constants/appointment.constant.js";
 
+import {
+    getPaginationOptions,
+    buildPagination,
+} from "../../utils/pagination.util.js";
+
 import * as reviewRepository from "./review.repository.js";
 
 // Chuẩn hóa dữ liệu đánh giá trả về sau khi tạo thành công
@@ -20,6 +25,39 @@ function buildCreatedReviewResponse(review) {
         comment: review.comment,
         isVisible: review.isVisible,
         createdAt: review.createdAt,
+    };
+}
+
+// Chuẩn hóa thông tin đánh giá cá nhân và lịch hẹn liên quan
+function buildMyReviewResponse(review) {
+    const appointment = review.appointment;
+    const pet = appointment?.pet;
+
+    return {
+        id: review.id,
+        appointmentId: review.appointmentId,
+        rating: review.rating,
+        comment: review.comment,
+        reply: review.reply,
+        repliedAt: review.repliedAt,
+        isVisible: review.isVisible,
+        createdAt: review.createdAt,
+        updatedAt: review.updatedAt,
+
+        appointment: appointment
+            ? {
+                id: appointment.id,
+                appointmentCode: appointment.appointmentCode,
+                completedAt: appointment.completedAt,
+
+                pet: pet
+                    ? {
+                        id: pet.id,
+                        name: pet.name,
+                    }
+                    : null,
+            }
+            : null,
     };
 }
 
@@ -121,4 +159,25 @@ export async function createReview(
         // Trả về những thông tin cần thiết cho khách hàng
         return buildCreatedReviewResponse(review);
     });
+}
+
+// RV02 - Lấy danh sách đánh giá của khách hàng đang đăng nhập
+export async function getMyReviews(userId, query) {
+    // Tính giới hạn và vị trí bắt đầu phân trang
+    const { limit, offset } = getPaginationOptions(query);
+
+    // Chỉ truy vấn đánh giá do tài khoản hiện tại tạo
+    const { rows, count } =
+        await reviewRepository.findMyReviews({
+            userId,
+            rating: query.rating,
+            limit,
+            offset,
+        });
+
+    // Chuẩn hóa dữ liệu và thông tin phân trang
+    return {
+        data: rows.map(buildMyReviewResponse),
+        pagination: buildPagination(query, count),
+    };
 }

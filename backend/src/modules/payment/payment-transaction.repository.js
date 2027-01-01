@@ -253,3 +253,41 @@ export async function markPaymentTransactionAsExpired(
 
     return affectedRows;
 }
+
+// Tìm giao dịch trực tuyến có thể gây xung đột khi thu tiền mặt
+export async function lockConflictingPaymentTransaction(
+    invoiceId,
+    transaction
+) {
+    requireBillingTransaction(transaction);
+
+    return PaymentTransaction.findOne({
+        where: {
+            invoiceId,
+
+            status: {
+                [Op.in]: [
+                    PAYMENT_TRANSACTION_STATUSES.PENDING,
+                    PAYMENT_TRANSACTION_STATUSES.SUCCESS,
+                    PAYMENT_TRANSACTION_STATUSES.REQUIRES_REVIEW,
+                ],
+            },
+        },
+
+        attributes: [
+            "id",
+            "invoiceId",
+            "txnRef",
+            "status",
+            "expiresAt",
+        ],
+
+        order: [
+            ["id", "ASC"],
+        ],
+
+        transaction,
+
+        lock: transaction.LOCK.UPDATE,
+    });
+}

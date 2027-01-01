@@ -2,6 +2,8 @@ import { Op } from "sequelize";
 
 import {
     Payment,
+    Employee,
+    User,
 } from "../../models/index.js";
 
 import {
@@ -9,6 +11,14 @@ import {
     buildBillingKeywordConditions,
     requireBillingTransaction,
 } from "../../utils/billing-query.util.js";
+
+import {
+    EMPLOYEE_STATUSES,
+} from "../../constants/employee.constant.js";
+
+import {
+    USER_STATUSES,
+} from "../../constants/user.constant.js";
 
 // Xây dựng điều kiện tìm kiếm và lọc khoản thanh toán
 function buildPaymentWhere(filters) {
@@ -211,4 +221,56 @@ export async function createPayment(
             validate: true,
         }
     );
+}
+
+// Khóa chia sẻ hồ sơ nhân viên đang hoạt động khi thu tiền
+export async function lockActivePaymentEmployee(
+    userId,
+    transaction
+) {
+    requireBillingTransaction(transaction);
+
+    return Employee.findOne({
+        where: {
+            userId,
+            status: EMPLOYEE_STATUSES.ACTIVE,
+        },
+
+        attributes: [
+            "id",
+            "userId",
+            "status",
+        ],
+
+        transaction,
+
+        lock: transaction.LOCK.SHARE,
+    });
+}
+
+// Khóa chia sẻ tài khoản và xác minh lại quyền của người thu tiền
+export async function lockActivePaymentUser(
+    userId,
+    role,
+    transaction
+) {
+    requireBillingTransaction(transaction);
+
+    return User.findOne({
+        where: {
+            id: userId,
+            role,
+            status: USER_STATUSES.ACTIVE,
+        },
+
+        attributes: [
+            "id",
+            "role",
+            "status",
+        ],
+
+        transaction,
+
+        lock: transaction.LOCK.SHARE,
+    });
 }

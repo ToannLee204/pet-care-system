@@ -23,6 +23,13 @@ import {
     getMyInvoiceByIdSchema,
 } from "./invoice.validation.js";
 
+import {
+    confirmCashPaymentSchema,
+} from "../payment/payment.validation.js";
+
+import * as paymentController
+    from "../payment/payment.controller.js";
+
 import * as invoiceController from "./invoice.controller.js";
 
 const router = Router();
@@ -74,6 +81,24 @@ router.get(
     ),
     validate(getInvoiceByIdSchema),
     invoiceController.getInvoiceById
+);
+
+// ============================================================
+// THANH TOÁN HÓA ĐƠN
+// ============================================================
+
+// PM01 - Xác nhận đã thu đủ tiền mặt cho hóa đơn
+router.post(
+    "/:id/payments/cash",
+
+    authorize(
+        USER_ROLES.ADMIN,
+        USER_ROLES.STAFF
+    ),
+
+    validate(confirmCashPaymentSchema),
+
+    paymentController.confirmCashPayment
 );
 
 export default router;

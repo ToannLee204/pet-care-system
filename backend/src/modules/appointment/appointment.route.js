@@ -144,6 +144,13 @@ import {
     emergencyReassignSchema,
 } from "./appointment-emergency.validation.js";
 
+import {
+    completeAppointmentSchema,
+} from "./appointment-complete.validation.js";
+
+import * as completeController
+    from "./appointment-complete.controller.js";
+
 const router = Router();
 
 
@@ -412,6 +419,23 @@ router.patch(
     authorize(USER_ROLES.STAFF),
     validate(readyForPickupSchema),
     readyForPickup
+);
+
+// AP26 - Xác nhận đã bàn giao thú cưng cho khách hàng
+// ADMIN hoặc STAFF đang phụ trách lịch hẹn
+router.patch(
+    "/:id/complete",
+
+    authenticate,
+
+    authorize(
+        USER_ROLES.ADMIN,
+        USER_ROLES.STAFF
+    ),
+
+    validate(completeAppointmentSchema),
+
+    completeController.completeAppointment
 );
 
 // AP25 - Bàn giao lịch khi tài khoản nhân viên bị khóa.

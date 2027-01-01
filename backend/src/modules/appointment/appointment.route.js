@@ -148,6 +148,12 @@ import {
     completeAppointmentSchema,
 } from "./appointment-complete.validation.js";
 
+import * as reviewController from "../review/review.controller.js";
+
+import {
+    createReviewSchema,
+} from "../review/review.validation.js";
+
 import * as completeController
     from "./appointment-complete.controller.js";
 
@@ -452,6 +458,15 @@ router.use(
     "/:id/care-records",
     authenticate,
     careRecordRoutes
+);
+
+// RV01 - Khách hàng đánh giá lịch hẹn đã hoàn thành
+router.post(
+    "/:appointmentId/review",
+    authenticate,
+    authorize(USER_ROLES.CUSTOMER),
+    validate(createReviewSchema),
+    reviewController.createReview
 );
 
 export default router;

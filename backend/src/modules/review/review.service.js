@@ -1,0 +1,124 @@
+import { UniqueConstraintError } from "sequelize";
+
+import { sequelize } from "../../models/index.js";
+import { AppError } from "../../errors/app.error.js";
+
+import { HTTP_STATUS } from "../../constants/http-status.constant.js";
+
+import {
+    APPOINTMENT_STATUSES,
+} from "../../constants/appointment.constant.js";
+
+import * as reviewRepository from "./review.repository.js";
+
+// Chuẩn hóa dữ liệu đánh giá trả về sau khi tạo thành công
+function buildCreatedReviewResponse(review) {
+    return {
+        id: review.id,
+        appointmentId: review.appointmentId,
+        rating: review.rating,
+        comment: review.comment,
+        isVisible: review.isVisible,
+        createdAt: review.createdAt,
+    };
+}
+
+// RV01 - Khách hàng gửi đánh giá sau khi hoàn thành lịch hẹn
+export async function createReview(
+    userId,
+    appointmentId,
+    {
+        rating,
+        comment,
+    }
+) {
+    return sequelize.transaction(async (transaction) => {
+        // Khóa lịch hẹn để xử lý các yêu cầu đánh giá đồng thời
+        const appointment =
+            await reviewRepository.findAppointmentByIdForUpdate(
+                appointmentId,
+                transaction
+            );
+
+        // Kiểm tra lịch hẹn có tồn tại hay không
+        if (!appointment) {
+            throw new AppError(
+                "Không tìm thấy lịch hẹn",
+                HTTP_STATUS.NOT_FOUND
+            );
+        }
+
+        // Tìm hồ sơ khách hàng từ tài khoản đăng nhập
+        const customer =
+            await reviewRepository.findCustomerByUserId(
+                userId,
+                transaction
+            );
+
+        // Kiểm tra quyền sở hữu lịch hẹn
+        if (
+            !customer ||
+            appointment.customerId !== customer.id
+        ) {
+            throw new AppError(
+                "Không tìm thấy lịch hẹn",
+                HTTP_STATUS.NOT_FOUND
+            );
+        }
+
+        // Chỉ cho phép đánh giá sau khi đã bàn giao thú cưng
+        if (
+            appointment.status !==
+            APPOINTMENT_STATUSES.COMPLETED
+        ) {
+            throw new AppError(
+                "Chỉ có thể đánh giá lịch hẹn đã hoàn thành",
+                HTTP_STATUS.CONFLICT
+            );
+        }
+
+        // Kiểm tra lịch hẹn đã được đánh giá hay chưa
+        const existingReview =
+            await reviewRepository.findReviewByAppointmentId(
+                appointmentId,
+                transaction
+            );
+
+        // Đánh giá đã bị ẩn vẫn được tính là đã đánh giá
+        if (existingReview) {
+            throw new AppError(
+                "Lịch hẹn này đã được đánh giá",
+                HTTP_STATUS.CONFLICT
+            );
+        }
+
+        let review;
+
+        try {
+            // Tạo đánh giá với thông tin tài khoản do hệ thống xác định
+            review = await reviewRepository.createReview(
+                {
+                    appointmentId: appointment.id,
+                    createdBy: userId,
+                    rating,
+                    comment: comment ?? null,
+                },
+                transaction
+            );
+        } catch (error) {
+            // Xử lý trường hợp vi phạm khóa duy nhất khi ghi đồng thời
+            if (error instanceof UniqueConstraintError) {
+                throw new AppError(
+                    "Lịch hẹn này đã được đánh giá",
+                    HTTP_STATUS.CONFLICT
+                );
+            }
+
+            // Chuyển các lỗi khác đến middleware xử lý lỗi chung
+            throw error;
+        }
+
+        // Trả về những thông tin cần thiết cho khách hàng
+        return buildCreatedReviewResponse(review);
+    });
+}

@@ -61,6 +61,27 @@ function buildMyReviewResponse(review) {
     };
 }
 
+// Chuẩn hóa dữ liệu đánh giá được phép hiển thị công khai
+function buildPublicReviewResponse(review) {
+    // Sử dụng tên thay thế khi tài khoản không còn khả dụng
+    const displayName =
+        review.author?.displayName?.trim() || "Khách hàng";
+
+    return {
+        id: review.id,
+
+        author: {
+            displayName,
+        },
+
+        rating: review.rating,
+        comment: review.comment,
+        reply: review.reply,
+        repliedAt: review.repliedAt,
+        createdAt: review.createdAt,
+    };
+}
+
 // RV01 - Khách hàng gửi đánh giá sau khi hoàn thành lịch hẹn
 export async function createReview(
     userId,
@@ -178,6 +199,26 @@ export async function getMyReviews(userId, query) {
     // Chuẩn hóa dữ liệu và thông tin phân trang
     return {
         data: rows.map(buildMyReviewResponse),
+        pagination: buildPagination(query, count),
+    };
+}
+
+// RV03 - Lấy danh sách đánh giá được phép hiển thị công khai
+export async function getPublicReviews(query) {
+    // Tính giới hạn và vị trí bắt đầu phân trang
+    const { limit, offset } = getPaginationOptions(query);
+
+    // Truy vấn các đánh giá đang được phép hiển thị
+    const { rows, count } =
+        await reviewRepository.findPublicReviews({
+            rating: query.rating,
+            limit,
+            offset,
+        });
+
+    // Chỉ trả về thông tin được phép công khai
+    return {
+        data: rows.map(buildPublicReviewResponse),
         pagination: buildPagination(query, count),
     };
 }

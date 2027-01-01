@@ -8,6 +8,12 @@ import * as schema from "./public.validation.js";
 
 import * as controller from "./public.controller.js";
 
+import * as reviewController from "../review/review.controller.js";
+
+import {
+    getPublicReviewsSchema,
+} from "../review/review.validation.js";
+
 const router = Router();
 
 // PU01 - Xem danh mục dịch vụ công khai
@@ -36,6 +42,13 @@ router.get(
     "/services/:id/prices",
     validate(schema.prices),
     controller.prices
+);
+
+// RV03 - Xem danh sách đánh giá công khai của cửa hàng
+router.get(
+    "/reviews",
+    validate(getPublicReviewsSchema),
+    reviewController.getPublicReviews
 );
 
 export default router;

@@ -59,3 +59,25 @@ export async function getMyReviews(req, res) {
         pagination: result.pagination,
     });
 }
+
+// RV03 - Xử lý yêu cầu xem danh sách đánh giá công khai
+export async function getPublicReviews(req, res) {
+    // Lấy bộ lọc và thông tin phân trang đã được kiểm tra
+    const query = req.validated.query;
+
+    // Truy vấn danh sách đánh giá công khai
+    const result = await reviewService.getPublicReviews(
+        query
+    );
+
+    // Tránh hiển thị lại đánh giá đã bị quản trị viên ẩn
+    res.set("Cache-Control", "no-store");
+
+    // Trả danh sách đánh giá và thông tin phân trang
+    return sendSuccess(res, {
+        statusCode: HTTP_STATUS.OK,
+        message: "Lấy danh sách đánh giá công khai thành công",
+        data: result.data,
+        pagination: result.pagination,
+    });
+}

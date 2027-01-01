@@ -116,15 +116,27 @@ export const updateReviewVisibilitySchema = z.strictObject({
     }),
 });
 
+// Schema truy vấn dùng chung cho danh sách đánh giá
+const reviewListQuerySchema = paginationQuerySchema
+    .extend({
+        rating: ratingQuerySchema.optional(),
+    })
+    .strict();
+
 // RV02 - Kiểm tra tham số danh sách đánh giá của khách hàng
 export const getMyReviewsSchema = z.strictObject({
     params: z.strictObject({}),
 
-    query: paginationQuerySchema
-        .extend({
-            rating: ratingQuerySchema.optional(),
-        })
-        .strict(),
+    query: reviewListQuerySchema,
+
+    body: z.strictObject({}).optional(),
+});
+
+// RV03 - Kiểm tra tham số danh sách đánh giá công khai
+export const getPublicReviewsSchema = z.strictObject({
+    params: z.strictObject({}),
+
+    query: reviewListQuerySchema,
 
     body: z.strictObject({}).optional(),
 });

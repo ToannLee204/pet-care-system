@@ -25,6 +25,7 @@ import {
 
 import {
     confirmCashPaymentSchema,
+    createVnpayPaymentSchema,
 } from "../payment/payment.validation.js";
 
 import * as paymentController
@@ -99,6 +100,17 @@ router.post(
     validate(confirmCashPaymentSchema),
 
     paymentController.confirmCashPayment
+);
+
+// PM02 - Khách hàng tạo yêu cầu thanh toán trực tuyến qua VNPay
+router.post(
+    "/:id/payments/vnpay",
+
+    authorize(USER_ROLES.CUSTOMER),
+
+    validate(createVnpayPaymentSchema),
+
+    paymentController.createVnpayPayment
 );
 
 export default router;

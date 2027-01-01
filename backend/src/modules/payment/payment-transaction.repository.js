@@ -12,12 +12,13 @@ import {
     requireBillingTransaction,
 } from "../../utils/billing-query.util.js";
 
-// Tạo yêu cầu thanh toán trực tuyến ở trạng thái chờ
+// Tạo yêu cầu thanh toán và lưu đúng thời điểm dùng để ký VNPay
 export async function createPaymentTransaction(
     {
         invoiceId,
         txnRef,
         amount,
+        createdAt,
         expiresAt,
     },
     transaction
@@ -29,6 +30,7 @@ export async function createPaymentTransaction(
             invoiceId,
             txnRef,
             amount,
+            createdAt,
             expiresAt,
 
             status: PAYMENT_TRANSACTION_STATUSES.PENDING,
@@ -289,5 +291,92 @@ export async function lockConflictingPaymentTransaction(
         transaction,
 
         lock: transaction.LOCK.UPDATE,
+    });
+}
+
+// Khóa các giao dịch có thể ảnh hưởng đến việc tạo yêu cầu VNPay
+export async function lockOnlinePaymentCandidates(
+    invoiceId,
+    transaction
+) {
+    requireBillingTransaction(transaction);
+
+    return PaymentTransaction.findAll({
+        where: {
+            invoiceId,
+
+            status: {
+                [Op.in]: [
+                    PAYMENT_TRANSACTION_STATUSES.PENDING,
+                    PAYMENT_TRANSACTION_STATUSES.SUCCESS,
+                    PAYMENT_TRANSACTION_STATUSES.REQUIRES_REVIEW,
+                ],
+            },
+        },
+
+        attributes: [
+            "id",
+            "invoiceId",
+            "txnRef",
+            "amount",
+            "status",
+            "createdAt",
+            "expiresAt",
+        ],
+
+        order: [
+            ["id", "ASC"],
+        ],
+
+        transaction,
+
+        lock: transaction.LOCK.UPDATE,
+    });
+}
+
+// Tra cứu giao dịch và khoản thu tương ứng để hiển thị kết quả VNPay
+export async function findVnpayReturnTransaction(txnRef) {
+    return PaymentTransaction.findOne({
+        where: {
+            txnRef,
+        },
+
+        attributes: [
+            "id",
+            "invoiceId",
+            "txnRef",
+            "amount",
+            "status",
+            "transactionNo",
+        ],
+
+        include: [
+            {
+                association: "invoice",
+
+                attributes: [
+                    "id",
+                    "totalAmount",
+                    "status",
+                ],
+
+                required: true,
+
+                include: [
+                    {
+                        association: "payment",
+
+                        attributes: [
+                            "id",
+                            "paymentMethod",
+                            "amount",
+                            "transactionCode",
+                        ],
+
+                        required: false,
+                    },
+                ],
+            },
+        ],
     });
 }

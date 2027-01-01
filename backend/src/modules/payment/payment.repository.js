@@ -4,6 +4,7 @@ import {
     Payment,
     Employee,
     User,
+    Customer,
 } from "../../models/index.js";
 
 import {
@@ -267,6 +268,29 @@ export async function lockActivePaymentUser(
             "id",
             "role",
             "status",
+        ],
+
+        transaction,
+
+        lock: transaction.LOCK.SHARE,
+    });
+}
+
+// Khóa chia sẻ hồ sơ khách hàng khi tạo yêu cầu thanh toán
+export async function lockPaymentCustomerByUserId(
+    userId,
+    transaction
+) {
+    requireBillingTransaction(transaction);
+
+    return Customer.findOne({
+        where: {
+            userId,
+        },
+
+        attributes: [
+            "id",
+            "userId",
         ],
 
         transaction,

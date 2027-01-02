@@ -154,3 +154,35 @@ export async function replyReview(req, res) {
         data: review,
     });
 }
+
+// RV07 - Xử lý yêu cầu ẩn hoặc hiện đánh giá của Admin
+export async function updateReviewVisibility(req, res) {
+    // Lấy mã tài khoản quản trị viên đang đăng nhập
+    const userId = req.user.id;
+
+    // Lấy mã đánh giá và trạng thái hiển thị đã được kiểm tra
+    const { reviewId } = req.validated.params;
+    const { isVisible } = req.validated.body;
+
+    // Thực hiện nghiệp vụ thay đổi trạng thái hiển thị
+    const review =
+        await reviewService.updateReviewVisibility(
+            userId,
+            reviewId,
+            {
+                isVisible,
+            }
+        );
+
+    // Không lưu bộ nhớ đệm dữ liệu quản trị
+    res.set("Cache-Control", "private, no-store");
+
+    // Trả thông báo theo trạng thái hiển thị hiện tại
+    return sendSuccess(res, {
+        statusCode: HTTP_STATUS.OK,
+        message: review.isVisible
+            ? "Đánh giá đang được hiển thị công khai"
+            : "Đánh giá đang được ẩn",
+        data: review,
+    });
+}

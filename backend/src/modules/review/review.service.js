@@ -497,3 +497,54 @@ export async function replyReview(
         );
     });
 }
+
+// RV07 - Quản trị viên thay đổi trạng thái hiển thị đánh giá
+export async function updateReviewVisibility(
+    userId,
+    reviewId,
+    { isVisible }
+) {
+    return sequelize.transaction(async (transaction) => {
+        // Khóa và kiểm tra lại quyền quản trị viên
+        await lockReviewAdmin(
+            userId,
+            transaction
+        );
+
+        // Khóa đánh giá cần thay đổi trạng thái hiển thị
+        const review = await lockExistingReview(
+            reviewId,
+            transaction
+        );
+
+        // Giữ nguyên dữ liệu nếu trạng thái đã đúng yêu cầu
+        if (review.isVisible === isVisible) {
+            return getUpdatedReviewDetail(
+                review.id,
+                transaction
+            );
+        }
+
+        // Cập nhật trạng thái hiển thị đánh giá
+        const affectedRows =
+            await reviewRepository.updateReviewVisibility(
+                review.id,
+                isVisible,
+                transaction
+            );
+
+        // Kiểm tra kết quả cập nhật trước khi xác nhận thành công
+        if (affectedRows !== 1) {
+            throw new AppError(
+                "Không thể cập nhật trạng thái hiển thị đánh giá",
+                HTTP_STATUS.CONFLICT
+            );
+        }
+
+        // Đọc lại thông tin đánh giá sau khi cập nhật
+        return getUpdatedReviewDetail(
+            review.id,
+            transaction
+        );
+    });
+}

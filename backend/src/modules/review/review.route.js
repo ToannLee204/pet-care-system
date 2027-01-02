@@ -13,6 +13,7 @@ import {
     getAllReviewsSchema,
     getReviewDetailSchema,
     replyReviewSchema,
+    updateReviewVisibilitySchema,
 } from "./review.validation.js";
 
 import * as reviewController from "./review.controller.js";
@@ -52,6 +53,14 @@ router.patch(
     authorize(USER_ROLES.ADMIN),
     validate(replyReviewSchema),
     reviewController.replyReview
+);
+
+// RV07 - Admin ẩn hoặc hiện đánh giá của khách hàng
+router.patch(
+    "/:reviewId/visibility",
+    authorize(USER_ROLES.ADMIN),
+    validate(updateReviewVisibilitySchema),
+    reviewController.updateReviewVisibility
 );
 
 export default router;

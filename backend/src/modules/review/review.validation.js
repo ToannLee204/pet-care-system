@@ -66,6 +66,18 @@ const ratingQuerySchema = z
     )
     .transform(Number);
 
+// Chuyển giá trị trạng thái hiển thị trên URL thành boolean
+function parseVisibilityQuery(value) {
+    return value === "true";
+}
+
+// Kiểm tra bộ lọc trạng thái hiển thị đánh giá
+const visibilityQuerySchema = z
+    .enum(["true", "false"], {
+        error: "Trạng thái hiển thị phải là true hoặc false",
+    })
+    .transform(parseVisibilityQuery);
+
 // RV01 - Kiểm tra dữ liệu khách hàng gửi đánh giá
 export const createReviewSchema = z.strictObject({
     params: z.strictObject({
@@ -140,3 +152,30 @@ export const getPublicReviewsSchema = z.strictObject({
 
     body: z.strictObject({}).optional(),
 });
+
+// RV04 - Kiểm tra bộ lọc danh sách đánh giá dành cho Admin
+export const getAllReviewsSchema = z.strictObject({
+    params: z.strictObject({}),
+
+    query: reviewListQuerySchema
+        .extend({
+            isVisible: visibilityQuerySchema.optional(),
+
+            appointmentId: idSchema.optional(),
+
+            createdBy: idSchema.optional(),
+        })
+        .strict(),
+
+    body: z.strictObject({}).optional(),
+});
+
+// RV05 - Kiểm tra mã đánh giá khi Admin xem chi tiết
+export const getReviewDetailSchema = z.strictObject({
+    params: reviewParams,
+
+    query: emptyQuery,
+
+    body: z.strictObject({}).optional(),
+});
+

@@ -82,6 +82,94 @@ function buildPublicReviewResponse(review) {
     };
 }
 
+// Chuẩn hóa thông tin tài khoản liên quan đến đánh giá
+function buildReviewUserResponse(user) {
+    if (!user) {
+        return null;
+    }
+
+    return {
+        id: user.id,
+        displayName: user.displayName,
+    };
+}
+
+// Chuẩn hóa thông tin đánh giá trong danh sách quản trị
+function buildAdminReviewResponse(review) {
+    const appointment = review.appointment;
+
+    return {
+        id: review.id,
+        appointmentId: review.appointmentId,
+        createdBy: review.createdBy,
+
+        rating: review.rating,
+        comment: review.comment,
+
+        reply: review.reply,
+        repliedBy: review.repliedBy,
+        repliedAt: review.repliedAt,
+
+        isVisible: review.isVisible,
+
+        createdAt: review.createdAt,
+        updatedAt: review.updatedAt,
+
+        author: buildReviewUserResponse(
+            review.author
+        ),
+
+        repliedByUser: buildReviewUserResponse(
+            review.repliedByUser
+        ),
+
+        appointment: appointment
+            ? {
+                id: appointment.id,
+                appointmentCode: appointment.appointmentCode,
+                customerId: appointment.customerId,
+                completedAt: appointment.completedAt,
+            }
+            : null,
+    };
+}
+
+// Chuẩn hóa thông tin chi tiết đánh giá dành cho Admin
+function buildAdminReviewDetailResponse(review) {
+    const appointment = review.appointment;
+    const customer = appointment?.customer;
+    const pet = appointment?.pet;
+
+    return {
+        ...buildAdminReviewResponse(review),
+
+        appointment: appointment
+            ? {
+                id: appointment.id,
+                appointmentCode: appointment.appointmentCode,
+                customerId: appointment.customerId,
+                petId: appointment.petId,
+                status: appointment.status,
+                completedAt: appointment.completedAt,
+
+                customer: customer
+                    ? {
+                        id: customer.id,
+                        userId: customer.userId,
+                    }
+                    : null,
+
+                pet: pet
+                    ? {
+                        id: pet.id,
+                        name: pet.name,
+                    }
+                    : null,
+            }
+            : null,
+    };
+}
+
 // RV01 - Khách hàng gửi đánh giá sau khi hoàn thành lịch hẹn
 export async function createReview(
     userId,
@@ -221,4 +309,47 @@ export async function getPublicReviews(query) {
         data: rows.map(buildPublicReviewResponse),
         pagination: buildPagination(query, count),
     };
+}
+
+// RV04 - Lấy danh sách toàn bộ đánh giá dành cho Admin
+export async function getAllReviews(query) {
+    // Tính thông tin phân trang
+    const { limit, offset } = getPaginationOptions(query);
+
+    // Truy vấn danh sách đánh giá theo các điều kiện lọc
+    const { rows, count } =
+        await reviewRepository.findAllReviews({
+            rating: query.rating,
+            isVisible: query.isVisible,
+            appointmentId: query.appointmentId,
+            createdBy: query.createdBy,
+            limit,
+            offset,
+        });
+
+    // Chuẩn hóa dữ liệu đánh giá và thông tin phân trang
+    return {
+        data: rows.map(buildAdminReviewResponse),
+        pagination: buildPagination(query, count),
+    };
+}
+
+// RV05 - Lấy chi tiết đánh giá dành cho Admin
+export async function getReviewDetail(reviewId) {
+    // Tìm đánh giá và các thông tin liên quan
+    const review =
+        await reviewRepository.findReviewDetailById(
+            reviewId
+        );
+
+    // Kiểm tra đánh giá có tồn tại hay không
+    if (!review) {
+        throw new AppError(
+            "Không tìm thấy đánh giá",
+            HTTP_STATUS.NOT_FOUND
+        );
+    }
+
+    // Trả thông tin chi tiết đã được chuẩn hóa
+    return buildAdminReviewDetailResponse(review);
 }

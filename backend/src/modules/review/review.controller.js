@@ -81,3 +81,47 @@ export async function getPublicReviews(req, res) {
         pagination: result.pagination,
     });
 }
+
+// RV04 - Xử lý yêu cầu lấy danh sách đánh giá của Admin
+export async function getAllReviews(req, res) {
+    // Lấy các điều kiện lọc và phân trang đã được kiểm tra
+    const query = req.validated.query;
+
+    // Truy vấn danh sách đánh giá
+    const result = await reviewService.getAllReviews(
+        query
+    );
+
+    // Không lưu bộ nhớ đệm dữ liệu quản trị
+    res.set("Cache-Control", "private, no-store");
+
+    // Trả danh sách đánh giá và thông tin phân trang
+    return sendSuccess(res, {
+        statusCode: HTTP_STATUS.OK,
+        message: "Lấy danh sách đánh giá thành công",
+        data: result.data,
+        pagination: result.pagination,
+    });
+}
+
+// RV05 - Xử lý yêu cầu xem chi tiết đánh giá của Admin
+export async function getReviewDetail(req, res) {
+    // Lấy mã đánh giá đã được kiểm tra
+    const { reviewId } = req.validated.params;
+
+    // Truy vấn thông tin chi tiết đánh giá
+    const review =
+        await reviewService.getReviewDetail(
+            reviewId
+        );
+
+    // Không lưu bộ nhớ đệm dữ liệu quản trị
+    res.set("Cache-Control", "private, no-store");
+
+    // Trả thông tin chi tiết đánh giá
+    return sendSuccess(res, {
+        statusCode: HTTP_STATUS.OK,
+        message: "Lấy chi tiết đánh giá thành công",
+        data: review,
+    });
+}

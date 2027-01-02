@@ -10,6 +10,8 @@ import { USER_ROLES } from "../../constants/user.constant.js";
 
 import {
     getMyReviewsSchema,
+    getAllReviewsSchema,
+    getReviewDetailSchema,
 } from "./review.validation.js";
 
 import * as reviewController from "./review.controller.js";
@@ -25,6 +27,22 @@ router.get(
     authorize(USER_ROLES.CUSTOMER),
     validate(getMyReviewsSchema),
     reviewController.getMyReviews
+);
+
+// RV04 - Admin xem danh sách toàn bộ đánh giá
+router.get(
+    "/",
+    authorize(USER_ROLES.ADMIN),
+    validate(getAllReviewsSchema),
+    reviewController.getAllReviews
+);
+
+// RV05 - Admin xem chi tiết một đánh giá
+router.get(
+    "/:reviewId",
+    authorize(USER_ROLES.ADMIN),
+    validate(getReviewDetailSchema),
+    reviewController.getReviewDetail
 );
 
 export default router;

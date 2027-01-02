@@ -48,6 +48,33 @@ async function lockReviewAdmin(
     return user;
 }
 
+// Khóa và kiểm tra lại quyền khách hàng trước khi tạo đánh giá
+async function lockReviewCustomer(
+    userId,
+    transaction
+) {
+    // Khóa tài khoản để tránh thay đổi trạng thái khi đang xử lý
+    const user =
+        await reviewRepository.findReviewActorByIdForUpdate(
+            userId,
+            transaction
+        );
+
+    // Kiểm tra tài khoản còn tồn tại, hoạt động và đúng vai trò
+    if (
+        !user ||
+        user.status !== USER_STATUSES.ACTIVE ||
+        user.role !== USER_ROLES.CUSTOMER
+    ) {
+        throw new AppError(
+            "Bạn không có quyền thực hiện thao tác này",
+            HTTP_STATUS.FORBIDDEN
+        );
+    }
+
+    return user;
+}
+
 // Khóa đánh giá và kiểm tra sự tồn tại trước khi cập nhật
 async function lockExistingReview(
     reviewId,
@@ -271,6 +298,12 @@ export async function createReview(
     }
 ) {
     return sequelize.transaction(async (transaction) => {
+        // Khóa và kiểm tra lại tài khoản khách hàng trong transaction
+        const user = await lockReviewCustomer(
+            userId,
+            transaction
+        );
+
         // Khóa lịch hẹn để xử lý các yêu cầu đánh giá đồng thời
         const appointment =
             await reviewRepository.findAppointmentByIdForUpdate(
@@ -286,10 +319,10 @@ export async function createReview(
             );
         }
 
-        // Tìm hồ sơ khách hàng từ tài khoản đăng nhập
+        // Tìm hồ sơ khách hàng từ tài khoản đã được kiểm tra
         const customer =
             await reviewRepository.findCustomerByUserId(
-                userId,
+                user.id,
                 transaction
             );
 
@@ -318,11 +351,11 @@ export async function createReview(
         // Kiểm tra lịch hẹn đã được đánh giá hay chưa
         const existingReview =
             await reviewRepository.findReviewByAppointmentId(
-                appointmentId,
+                appointment.id,
                 transaction
             );
 
-        // Đánh giá đã bị ẩn vẫn được tính là đã đánh giá
+        // Đánh giá bị ẩn vẫn được tính là đã đánh giá
         if (existingReview) {
             throw new AppError(
                 "Lịch hẹn này đã được đánh giá",
@@ -333,11 +366,11 @@ export async function createReview(
         let review;
 
         try {
-            // Tạo đánh giá với thông tin tài khoản do hệ thống xác định
+            // Tạo đánh giá bằng tài khoản đã được khóa và xác minh
             review = await reviewRepository.createReview(
                 {
                     appointmentId: appointment.id,
-                    createdBy: userId,
+                    createdBy: user.id,
                     rating,
                     comment: comment ?? null,
                 },
@@ -352,11 +385,11 @@ export async function createReview(
                 );
             }
 
-            // Chuyển các lỗi khác đến middleware xử lý lỗi chung
+            // Chuyển lỗi khác đến middleware xử lý lỗi chung
             throw error;
         }
 
-        // Trả về những thông tin cần thiết cho khách hàng
+        // Trả về thông tin đánh giá đã được tạo
         return buildCreatedReviewResponse(review);
     });
 }

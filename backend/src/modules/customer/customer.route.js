@@ -84,6 +84,14 @@ router.get(
     customerController.getCustomerById
 );
 
+// Khách hàng tự cập nhật hồ sơ cá nhân
+router.patch(
+    "/me",
+    authorize(USER_ROLES.CUSTOMER),
+    validate(updateMyProfileSchema),
+    customerController.updateMyProfile
+);
+
 // Chỉ Admin được cập nhật thông tin và ghi chú nội bộ của khách hàng
 router.patch(
     "/:id",
@@ -92,12 +100,5 @@ router.patch(
     customerController.updateCustomer
 );
 
-// Khách hàng tự cập nhật hồ sơ cá nhân
-router.patch(
-    "/me",
-    authorize(USER_ROLES.CUSTOMER),
-    validate(updateMyProfileSchema),
-    customerController.updateMyProfile
-);
 
 export default router;

@@ -125,3 +125,32 @@ export async function getReviewDetail(req, res) {
         data: review,
     });
 }
+
+// RV06 - Xử lý yêu cầu phản hồi đánh giá của Admin
+export async function replyReview(req, res) {
+    // Lấy mã tài khoản quản trị viên đang đăng nhập
+    const userId = req.user.id;
+
+    // Lấy mã đánh giá và nội dung phản hồi đã được kiểm tra
+    const { reviewId } = req.validated.params;
+    const { reply } = req.validated.body;
+
+    // Thực hiện nghiệp vụ phản hồi đánh giá
+    const review = await reviewService.replyReview(
+        userId,
+        reviewId,
+        {
+            reply,
+        }
+    );
+
+    // Không lưu bộ nhớ đệm dữ liệu quản trị
+    res.set("Cache-Control", "private, no-store");
+
+    // Trả thông tin đánh giá sau khi phản hồi
+    return sendSuccess(res, {
+        statusCode: HTTP_STATUS.OK,
+        message: "Phản hồi đánh giá thành công",
+        data: review,
+    });
+}

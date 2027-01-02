@@ -12,6 +12,7 @@ import {
     getMyReviewsSchema,
     getAllReviewsSchema,
     getReviewDetailSchema,
+    replyReviewSchema,
 } from "./review.validation.js";
 
 import * as reviewController from "./review.controller.js";
@@ -43,6 +44,14 @@ router.get(
     authorize(USER_ROLES.ADMIN),
     validate(getReviewDetailSchema),
     reviewController.getReviewDetail
+);
+
+// RV06 - Admin phản hồi đánh giá của khách hàng
+router.patch(
+    "/:reviewId/reply",
+    authorize(USER_ROLES.ADMIN),
+    validate(replyReviewSchema),
+    reviewController.replyReview
 );
 
 export default router;

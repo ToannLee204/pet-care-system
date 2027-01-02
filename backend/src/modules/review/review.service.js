@@ -14,7 +14,98 @@ import {
     buildPagination,
 } from "../../utils/pagination.util.js";
 
+import {
+    USER_ROLES,
+    USER_STATUSES,
+} from "../../constants/user.constant.js";
+
 import * as reviewRepository from "./review.repository.js";
+
+// Khóa và kiểm tra lại quyền quản trị trong transaction
+async function lockReviewAdmin(
+    userId,
+    transaction
+) {
+    // Khóa tài khoản để tránh thay đổi trạng thái khi đang xử lý
+    const user =
+        await reviewRepository.findReviewActorByIdForUpdate(
+            userId,
+            transaction
+        );
+
+    // Kiểm tra tài khoản còn tồn tại và đủ quyền quản trị
+    if (
+        !user ||
+        user.status !== USER_STATUSES.ACTIVE ||
+        user.role !== USER_ROLES.ADMIN
+    ) {
+        throw new AppError(
+            "Bạn không có quyền thực hiện thao tác này",
+            HTTP_STATUS.FORBIDDEN
+        );
+    }
+
+    return user;
+}
+
+// Khóa đánh giá và kiểm tra sự tồn tại trước khi cập nhật
+async function lockExistingReview(
+    reviewId,
+    transaction
+) {
+    const review =
+        await reviewRepository.findReviewByIdForUpdate(
+            reviewId,
+            transaction
+        );
+
+    // Không cho phép cập nhật đánh giá không tồn tại
+    if (!review) {
+        throw new AppError(
+            "Không tìm thấy đánh giá",
+            HTTP_STATUS.NOT_FOUND
+        );
+    }
+
+    return review;
+}
+
+// Kiểm tra đánh giá đã có thông tin phản hồi hay chưa
+function ensureReviewNotReplied(review) {
+    // Chặn ghi đè nếu đã tồn tại bất kỳ thông tin phản hồi nào
+    if (
+        review.reply !== null ||
+        review.repliedBy !== null ||
+        review.repliedAt !== null
+    ) {
+        throw new AppError(
+            "Đánh giá này đã có thông tin phản hồi",
+            HTTP_STATUS.CONFLICT
+        );
+    }
+}
+
+// Đọc lại thông tin chi tiết đánh giá sau khi cập nhật
+async function getUpdatedReviewDetail(
+    reviewId,
+    transaction
+) {
+    const review =
+        await reviewRepository.findReviewDetailById(
+            reviewId,
+            transaction
+        );
+
+    // Hủy transaction nếu không thể đọc lại đánh giá
+    if (!review) {
+        throw new AppError(
+            "Không thể đọc lại thông tin đánh giá",
+            HTTP_STATUS.INTERNAL_SERVER_ERROR
+        );
+    }
+
+    return buildAdminReviewDetailResponse(review);
+}
 
 // Chuẩn hóa dữ liệu đánh giá trả về sau khi tạo thành công
 function buildCreatedReviewResponse(review) {
@@ -352,4 +443,57 @@ export async function getReviewDetail(reviewId) {
 
     // Trả thông tin chi tiết đã được chuẩn hóa
     return buildAdminReviewDetailResponse(review);
+}
+
+// RV06 - Quản trị viên phản hồi đánh giá của khách hàng
+export async function replyReview(
+    userId,
+    reviewId,
+    { reply }
+) {
+    return sequelize.transaction(async (transaction) => {
+        // Khóa và kiểm tra lại tài khoản quản trị viên
+        const admin = await lockReviewAdmin(
+            userId,
+            transaction
+        );
+
+        // Khóa đánh giá cần phản hồi
+        const review = await lockExistingReview(
+            reviewId,
+            transaction
+        );
+
+        // Kiểm tra đánh giá chưa từng được phản hồi
+        ensureReviewNotReplied(review);
+
+        // Ghi nhận thời điểm phản hồi từ phía máy chủ
+        const repliedAt = new Date();
+
+        // Cập nhật đồng thời nội dung, người và thời gian phản hồi
+        const affectedRows =
+            await reviewRepository.updateReviewReply(
+                review.id,
+                {
+                    reply,
+                    repliedBy: admin.id,
+                    repliedAt,
+                },
+                transaction
+            );
+
+        // Không xác nhận thành công khi dữ liệu không được cập nhật
+        if (affectedRows !== 1) {
+            throw new AppError(
+                "Không thể phản hồi đánh giá do dữ liệu đã thay đổi",
+                HTTP_STATUS.CONFLICT
+            );
+        }
+
+        // Đọc lại thông tin đánh giá sau khi cập nhật
+        return getUpdatedReviewDetail(
+            review.id,
+            transaction
+        );
+    });
 }

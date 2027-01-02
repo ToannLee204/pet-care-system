@@ -48,6 +48,22 @@ export async function findCustomerByUserId(
     });
 }
 
+// Tìm và khóa tài khoản thực hiện thao tác quản trị đánh giá
+export async function findReviewActorByIdForUpdate(
+    userId,
+    transaction
+) {
+    return User.findByPk(userId, {
+        attributes: [
+            "id",
+            "role",
+            "status",
+        ],
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+    });
+}
+
 // Tìm và khóa lịch hẹn để kiểm tra trước khi tạo đánh giá
 export async function findAppointmentByIdForUpdate(
     appointmentId,
@@ -408,6 +424,38 @@ export async function findReviewDetailById(
 }
 
 // Cập nhật nội dung, người phản hồi và thời gian phản hồi
+// export async function updateReviewReply(
+//     reviewId,
+//     {
+//         reply,
+//         repliedBy,
+//         repliedAt,
+//     },
+//     transaction
+// ) {
+//     const [affectedRows] = await Review.update(
+//         {
+//             reply,
+//             repliedBy,
+//             repliedAt,
+//         },
+//         {
+//             where: {
+//                 id: reviewId,
+//             },
+//             fields: [
+//                 "reply",
+//                 "repliedBy",
+//                 "repliedAt",
+//             ],
+//             transaction,
+//         }
+//     );
+
+//     return affectedRows;
+// }
+
+// Ghi phản hồi lần đầu và thông tin quản trị viên thực hiện
 export async function updateReviewReply(
     reviewId,
     {
@@ -426,12 +474,17 @@ export async function updateReviewReply(
         {
             where: {
                 id: reviewId,
+                reply: null,
+                repliedBy: null,
+                repliedAt: null,
             },
+
             fields: [
                 "reply",
                 "repliedBy",
                 "repliedAt",
             ],
+
             transaction,
         }
     );
